@@ -137,10 +137,10 @@ export function OrderTrackingView({
               <Box className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="font-serif text-xl font-medium text-[#1C1917] tabular-nums">
+              <h2 className="font-sans text-lg sm:text-xl font-bold tracking-tight text-[#1C1917] tabular-nums">
                 Order #{activeOrder.orderNumber}
               </h2>
-              <p className="text-xs text-[#6B655E]">Placed on {placedDate}</p>
+              <p className="text-xs sm:text-[13px] text-[#57534E]">Placed on {placedDate}</p>
             </div>
           </div>
 
@@ -206,11 +206,11 @@ export function OrderTrackingView({
             <Truck className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-xs text-[#6B655E]">Estimated Delivery</p>
-            <p className="font-serif text-lg font-medium text-[#1C1917]">
+            <p className="text-xs font-medium text-[#57534E]">Estimated Delivery</p>
+            <p className="font-sans text-base sm:text-lg font-semibold tracking-tight text-[#1C1917] tabular-nums">
               {activeOrder.estimatedDelivery}
             </p>
-            <p className="text-xs text-[#6B655E]">
+            <p className="text-xs text-[#57534E]">
               {activeOrder.statusStep >= 4
                 ? 'Package delivered to your address.'
                 : 'Your package is moving through our atelier carrier network.'}
@@ -233,13 +233,13 @@ export function OrderTrackingView({
                 />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-serif text-base font-medium text-[#1C1917] truncate">
+                <p className="font-sans text-sm sm:text-base font-semibold text-[#1C1917] truncate">
                   {item.title}
                 </p>
-                <p className="text-sm font-semibold text-[#1C1917] tabular-nums">
+                <p className="text-sm font-bold text-[#1C1917] tabular-nums">
                   {formatMoney(item.price, currencyCode)}
                 </p>
-                <p className="text-xs text-[#6B655E]">
+                <p className="text-xs text-[#57534E]">
                   Size: {item.size} | Color: {item.color} | Qty: {item.quantity}
                 </p>
               </div>
@@ -314,7 +314,7 @@ export function OrderTrackingView({
         >
           <div className="bg-white rounded-3xl border border-[#EFEAE2] max-w-md w-full p-6 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-xl font-medium text-[#1C1917]">
+              <h2 className="font-sans text-lg sm:text-xl font-bold tracking-tight text-[#1C1917] tabular-nums">
                 Order #{activeOrder.orderNumber}
               </h2>
               <button

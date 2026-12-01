@@ -365,7 +365,7 @@ export function AdminDashboardView({
             <span className="text-[#D8CFC2]">/</span>
             <span className="text-xs font-medium text-[#9A7445]">Live Admin Console</span>
           </div>
-          <h1 className="font-serif text-3xl font-medium text-[#1C1917]">
+          <h1 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1917]">
             Operations &amp; User Control
           </h1>
         </div>
@@ -375,7 +375,7 @@ export function AdminDashboardView({
             className={`inline-flex items-center gap-2 h-9 px-3.5 rounded-full border text-xs font-medium whitespace-nowrap ${
               streamStatus === 'live'
                 ? 'bg-[#F3F8F1] border-[#CBE0C3] text-[#2E6225]'
-                : 'bg-[#FAF9F7] border-[#ECE7DF] text-[#6B655E]'
+                : 'bg-[#FAF9F7] border-[#ECE7DF] text-[#57534E]'
             }`}
           >
             <span
@@ -409,41 +409,41 @@ export function AdminDashboardView({
       {/* KPI Strip */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="bg-white rounded-2xl border border-[#ECE7DF] p-4 sm:p-5 space-y-1">
-          <p className="text-xs text-[#6B655E]">Total Revenue</p>
-          <p className="font-serif text-xl sm:text-3xl font-semibold text-[#1C1917] tabular-nums">
+          <p className="text-xs sm:text-[13px] font-medium text-[#57534E]">Total Revenue</p>
+          <p className="font-sans text-xl sm:text-3xl font-bold tracking-tight text-[#1C1917] tabular-nums">
             {formatMoney(snapshot.kpis.totalRevenueUsd, currencyCode)}
           </p>
-          <p className="text-[11px] sm:text-xs text-[#78716C] tabular-nums">
+          <p className="text-xs text-[#57534E] tabular-nums">
             Base USD: ${snapshot.kpis.totalRevenueUsd.toFixed(2)}
           </p>
         </div>
 
         <div className="bg-white rounded-2xl border border-[#ECE7DF] p-4 sm:p-5 space-y-1">
-          <p className="text-xs text-[#6B655E]">Orders &amp; Fulfillment</p>
-          <p className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C1917] tabular-nums">
+          <p className="text-xs sm:text-[13px] font-medium text-[#57534E]">Orders &amp; Fulfillment</p>
+          <p className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1917] tabular-nums">
             {snapshot.kpis.totalOrders}
           </p>
-          <p className="text-xs text-[#9A7445] tabular-nums">
+          <p className="text-xs font-medium text-[#8C6435] tabular-nums">
             {snapshot.kpis.pendingOrders} active shipments
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#ECE7DF] p-5 space-y-1">
-          <p className="text-xs text-[#6B655E]">Users &amp; Verification</p>
-          <p className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C1917] tabular-nums">
+        <div className="bg-white rounded-2xl border border-[#ECE7DF] p-4 sm:p-5 space-y-1">
+          <p className="text-xs sm:text-[13px] font-medium text-[#57534E]">Users &amp; Verification</p>
+          <p className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1917] tabular-nums">
             {snapshot.kpis.totalUsers}
           </p>
-          <p className="text-xs text-[#6B655E] tabular-nums">
+          <p className="text-xs text-[#57534E] tabular-nums">
             {snapshot.kpis.verifiedUsers} verified · {snapshot.kpis.suspendedUsers} suspended
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#ECE7DF] p-5 space-y-1">
-          <p className="text-xs text-[#6B655E]">Catalog &amp; Consent</p>
-          <p className="font-serif text-2xl sm:text-3xl font-semibold text-[#1C1917] tabular-nums">
+        <div className="bg-white rounded-2xl border border-[#ECE7DF] p-4 sm:p-5 space-y-1">
+          <p className="text-xs sm:text-[13px] font-medium text-[#57534E]">Catalog &amp; Consent</p>
+          <p className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1917] tabular-nums">
             {snapshot.kpis.totalProducts} pieces
           </p>
-          <p className="text-xs text-[#6B655E] tabular-nums">
+          <p className="text-xs text-[#57534E] tabular-nums">
             {snapshot.kpis.cookieOptInRate}% analytics opt-in
           </p>
         </div>
@@ -486,8 +486,8 @@ export function AdminDashboardView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <section className="lg:col-span-8 bg-white rounded-3xl border border-[#ECE7DF] p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-xl font-medium text-[#1C1917]">Live Event Stream</h2>
-              <span className="text-xs text-[#78716C] tabular-nums">{snapshot.events.length} recent events</span>
+              <h2 className="font-sans text-lg sm:text-xl font-semibold tracking-tight text-[#1C1917]">Live Event Stream</h2>
+              <span className="text-xs font-medium text-[#57534E] tabular-nums">{snapshot.events.length} recent events</span>
             </div>
 
             <div className="divide-y divide-[#F2EDE5]">
@@ -495,11 +495,11 @@ export function AdminDashboardView({
                 <div key={evt.id} className="py-3 flex items-start justify-between gap-4">
                   <div className="space-y-0.5 min-w-0">
                     <p className="text-sm font-medium text-[#1C1917]">{evt.message}</p>
-                    <p className="text-xs text-[#78716C]">
+                    <p className="text-xs text-[#57534E]">
                       {evt.type} · by {evt.actor}
                     </p>
                   </div>
-                  <span className="text-[11px] font-mono text-[#78716C] tabular-nums shrink-0">
+                  <span className="text-xs font-mono text-[#57534E] tabular-nums shrink-0">
                     {new Date(evt.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                   </span>
                 </div>
@@ -508,7 +508,7 @@ export function AdminDashboardView({
           </section>
 
           <aside className="lg:col-span-4 bg-white rounded-3xl border border-[#ECE7DF] p-6 space-y-4">
-            <h2 className="font-serif text-xl font-medium text-[#1C1917]">Integration Readiness</h2>
+            <h2 className="font-sans text-lg sm:text-xl font-semibold tracking-tight text-[#1C1917]">Integration Readiness</h2>
             <div className="space-y-2.5 text-xs">
               {[
                 {
@@ -537,12 +537,12 @@ export function AdminDashboardView({
                   className="p-3.5 rounded-2xl bg-[#FAF9F7] border border-[#ECE7DF] space-y-1"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-[#1C1917]">{row.name}</span>
-                    <span className={row.ok ? 'text-[#2E6225] font-semibold' : 'text-[#9A7445] font-medium'}>
+                    <span className="font-semibold text-[#1C1917]">{row.name}</span>
+                    <span className={row.ok ? 'text-[#2E6225] font-semibold' : 'text-[#8C6435] font-semibold'}>
                       {row.ok ? 'Live' : 'Sandbox'}
                     </span>
                   </div>
-                  <p className="text-[#6B655E]">{row.ok ? 'Environment secret configured' : row.fallback}</p>
+                  <p className="text-[#57534E]">{row.ok ? 'Environment secret configured' : row.fallback}</p>
                 </div>
               ))}
             </div>
@@ -561,7 +561,7 @@ export function AdminDashboardView({
               <p className="text-[11px] font-semibold tracking-[0.2em] text-[#9A7445] uppercase">
                 STOREFRONT INFRASTRUCTURE
               </p>
-              <h2 className="font-serif text-2xl font-medium text-[#1C1917]">
+              <h2 className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917]">
                 Global Promotions, Delivery Rules &amp; Order Greetings
               </h2>
             </div>
@@ -718,14 +718,14 @@ export function AdminDashboardView({
         <section className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative w-full sm:flex-1 sm:min-w-[220px] sm:max-w-md">
-              <Search className="w-4 h-4 text-[#78716C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#57534E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={userSearch}
                 onChange={(e) => setUserSearch(e.target.value)}
                 placeholder="Search users by name, email, or tier..."
                 aria-label="Search users"
-                className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#FAF9F7] border border-[#ECE7DF] text-xs text-[#1C1917]"
+                className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#FAF9F7] border border-[#ECE7DF] text-sm text-[#1C1917] placeholder:text-[#78716C]"
               />
             </div>
 
@@ -864,52 +864,52 @@ export function AdminDashboardView({
                       aria-label={`Select ${u.name}`}
                       className="w-4 h-4 mt-1 accent-[#9A7445] shrink-0 cursor-pointer"
                     />
-                    <div className="space-y-1 min-w-0">
+                    <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <p className="font-medium text-sm text-[#1C1917]">{u.name}</p>
-                        <span className="text-xs text-[#6B655E]">{u.email}</span>
+                        <p className="font-semibold text-sm sm:text-[15px] text-[#1C1917]">{u.name}</p>
+                        <span className="text-xs sm:text-[13px] font-medium text-[#44403C]">{u.email}</span>
                         {isSelf && (
-                          <span className="text-[11px] font-semibold text-[#9A7445]">(Current Session)</span>
+                          <span className="text-xs font-semibold text-[#8C6435]">(Current Session)</span>
                         )}
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#6B655E] tabular-nums">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-[13px] text-[#44403C] tabular-nums">
                         <span>
                           Role:{' '}
-                          <strong className={u.role === 'admin' ? 'text-[#9A7445]' : 'text-[#1C1917]'}>
+                          <strong className={u.role === 'admin' ? 'text-[#8C6435]' : 'text-[#1C1917]'}>
                             {u.role.toUpperCase()}
                           </strong>
                         </span>
-                        <span>·</span>
+                        <span className="text-[#A8A29E]">·</span>
                         <span>
                           Status:{' '}
                           <strong className={u.status === 'suspended' ? 'text-[#A34232]' : 'text-[#2E6225]'}>
                             {u.status === 'suspended' ? 'Suspended' : 'Active'}
                           </strong>
                         </span>
-                        <span>·</span>
+                        <span className="text-[#A8A29E]">·</span>
                         <span>
                           Email:{' '}
-                          <strong className={u.emailVerified ? 'text-[#2E6225]' : 'text-[#9A7445]'}>
+                          <strong className={u.emailVerified ? 'text-[#2E6225]' : 'text-[#8C6435]'}>
                             {u.emailVerified ? 'Verified' : 'Pending Verification'}
                           </strong>
                         </span>
-                        <span>·</span>
-                        <span>
+                        <span className="text-[#A8A29E]">·</span>
+                        <span className="font-medium text-[#1C1917]">
                           {country.flag} {u.countryCode} / {u.currencyCode}
                         </span>
-                        <span>·</span>
-                        <span>
+                        <span className="text-[#A8A29E]">·</span>
+                        <span className="font-medium text-[#1C1917]">
                           {u.ordersCount} orders · {formatMoney(u.totalSpentUsd, currencyCode)} · {u.points} pts
                         </span>
                         {(u.vipDiscountPct || 0) > 0 && (
                           <>
-                            <span>·</span>
-                            <strong className="text-[#9A7445]">VIP {u.vipDiscountPct}% OFF</strong>
+                            <span className="text-[#A8A29E]">·</span>
+                            <strong className="text-[#8C6435]">VIP {u.vipDiscountPct}% OFF</strong>
                           </>
                         )}
                       </div>
                       {u.customGreeting && (
-                        <p className="text-[11px] text-[#7A592C] italic truncate max-w-xl">
+                        <p className="text-xs font-medium text-[#7A592C] italic truncate max-w-xl">
                           Greeting: &ldquo;{u.customGreeting}&rdquo;
                         </p>
                       )}
@@ -1036,13 +1036,13 @@ export function AdminDashboardView({
       {tab === 'orders' && (
         <section className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 space-y-4">
           <div className="relative max-w-md">
-            <Search className="w-4 h-4 text-[#78716C] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#57534E] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
               value={orderSearch}
               onChange={(e) => setOrderSearch(e.target.value)}
               placeholder="Search order #, customer, or status..."
-              className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#FAF9F7] border border-[#ECE7DF] text-xs"
+              className="w-full h-10 pl-10 pr-4 rounded-xl bg-[#FAF9F7] border border-[#ECE7DF] text-sm text-[#1C1917] placeholder:text-[#78716C]"
             />
           </div>
 
@@ -1052,22 +1052,22 @@ export function AdminDashboardView({
                 key={order.id}
                 className="p-4 rounded-2xl border border-[#ECE7DF] flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-serif text-base font-semibold text-[#1C1917] tabular-nums">
+                    <span className="font-sans text-sm sm:text-base font-bold tracking-tight text-[#1C1917] tabular-nums">
                       #{order.orderNumber}
                     </span>
-                    <span className="text-xs text-[#6B655E]">
+                    <span className="text-xs sm:text-[13px] font-medium text-[#44403C]">
                       {order.userName || 'Member'} ({order.userEmail})
                     </span>
-                    <span className="text-xs font-medium text-[#9A7445]">{order.status}</span>
+                    <span className="text-xs font-semibold text-[#8C6435]">{order.status}</span>
                   </div>
-                  <p className="text-xs text-[#6B655E] tabular-nums">
-                    Total {formatMoney(order.total, currencyCode)} · {order.paymentSummary} (
-                    {order.paymentStatus || 'Captured'}) · {order.shippingAddress.cityStateZip}
+                  <p className="text-xs sm:text-[13px] text-[#57534E] tabular-nums">
+                    Total <strong className="text-[#1C1917] font-semibold">{formatMoney(order.total, currencyCode)}</strong> ·{' '}
+                    {order.paymentSummary} ({order.paymentStatus || 'Captured'}) · {order.shippingAddress.cityStateZip}
                   </p>
                   {order.shippingNotes && (
-                    <p className="text-xs text-[#7A592C] bg-[#FAF5EE] border border-[#EFE3D0] rounded-lg px-2.5 py-1 inline-block max-w-xl whitespace-pre-wrap break-words">
+                    <p className="text-xs font-medium text-[#7A592C] bg-[#FAF5EE] border border-[#EFE3D0] rounded-lg px-2.5 py-1 inline-block max-w-xl whitespace-pre-wrap break-words">
                       Note: {order.shippingNotes}
                     </p>
                   )}
@@ -1081,7 +1081,7 @@ export function AdminDashboardView({
                       handleUpdateOrder(order, { statusStep: Number(e.target.value) })
                     }
                     aria-label={`Fulfillment stage for order ${order.orderNumber}`}
-                    className="h-8 px-2.5 rounded-xl bg-[#FAF9F7] border border-[#ECE7DF] text-xs font-medium text-[#1C1917]"
+                    className="h-9 px-3 rounded-xl bg-[#FAF9F7] border border-[#ECE7DF] text-xs sm:text-[13px] font-medium text-[#1C1917]"
                   >
                     {ORDER_STEPS.map((label, idx) => (
                       <option key={label} value={idx}>
@@ -1099,7 +1099,7 @@ export function AdminDashboardView({
                       })
                     }
                     aria-label={`Payment status for order ${order.orderNumber}`}
-                    className="h-8 px-2.5 rounded-xl bg-[#FAF9F7] border border-[#ECE7DF] text-xs font-medium text-[#1C1917]"
+                    className="h-9 px-3 rounded-xl bg-[#FAF9F7] border border-[#ECE7DF] text-xs sm:text-[13px] font-medium text-[#1C1917]"
                   >
                     <option value="Captured">Captured</option>
                     <option value="Pending COD">Pending COD</option>
@@ -1115,29 +1115,29 @@ export function AdminDashboardView({
       {/* TAB 4: Payment Transactions Ledger */}
       {tab === 'payments' && (
         <section className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 overflow-x-auto">
-          <table className="w-full text-left text-xs tabular-nums">
+          <table className="w-full text-left text-xs sm:text-[13px] tabular-nums">
             <thead>
-              <tr className="border-b border-[#ECE7DF] text-[#78716C]">
-                <th className="py-3 font-medium">Transaction ID</th>
-                <th className="py-3 font-medium">Order</th>
-                <th className="py-3 font-medium">Customer</th>
-                <th className="py-3 font-medium">Method</th>
-                <th className="py-3 font-medium text-right">Amount</th>
-                <th className="py-3 font-medium text-right">Status</th>
+              <tr className="border-b border-[#ECE7DF] text-[#57534E]">
+                <th className="py-3 font-semibold">Transaction ID</th>
+                <th className="py-3 font-semibold">Order</th>
+                <th className="py-3 font-semibold">Customer</th>
+                <th className="py-3 font-semibold">Method</th>
+                <th className="py-3 font-semibold text-right">Amount</th>
+                <th className="py-3 font-semibold text-right">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F3EFE9]">
               {snapshot.payments.map((tx) => (
                 <tr key={tx.id}>
-                  <td className="py-3 font-mono text-[#1C1917]">{tx.id}</td>
-                  <td className="py-3 font-medium text-[#1C1917]">#{tx.orderNumber}</td>
-                  <td className="py-3 text-[#5C564F]">{tx.customerEmail}</td>
+                  <td className="py-3 font-mono text-xs text-[#1C1917]">{tx.id}</td>
+                  <td className="py-3 font-semibold text-[#1C1917]">#{tx.orderNumber}</td>
+                  <td className="py-3 text-[#44403C]">{tx.customerEmail}</td>
                   <td className="py-3 text-[#1C1917]">
                     {tx.brand} {tx.last4 ? `•••• ${tx.last4}` : ''}
                   </td>
                   <td className="py-3 text-right font-semibold text-[#1C1917]">
                     {formatMoney(tx.amountUsd, currencyCode)}
-                    <span className="block text-[11px] font-normal text-[#78716C]">
+                    <span className="block text-xs font-normal text-[#57534E]">
                       Charged {tx.amountLocal} {tx.currencyCode}
                     </span>
                   </td>
@@ -1148,7 +1148,7 @@ export function AdminDashboardView({
                           ? 'text-[#2E6225]'
                           : tx.status === 'Refunded'
                             ? 'text-[#A34232]'
-                            : 'text-[#9A7445]'
+                            : 'text-[#8C6435]'
                       }`}
                     >
                       {tx.status}
@@ -1166,10 +1166,10 @@ export function AdminDashboardView({
         <section className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="font-serif text-xl font-medium text-[#1C1917]">
+              <h2 className="font-sans text-lg sm:text-xl font-semibold tracking-tight text-[#1C1917]">
                 Transactional Mail Outbox
               </h2>
-              <p className="text-xs text-[#6B655E]">
+              <p className="text-xs sm:text-[13px] text-[#57534E]">
                 Verification links, password reset tokens, and order receipts dispatched by the server.
               </p>
             </div>
@@ -1247,8 +1247,8 @@ export function AdminDashboardView({
                   <Sparkles className="w-3 h-3" />
                   <span>SINGLE-USER CUSTOM CONTROL</span>
                 </p>
-                <h3 className="font-serif text-xl font-medium text-[#1C1917]">{editingUser.name}</h3>
-                <p className="text-xs text-[#6B655E]">{editingUser.email}</p>
+                <h3 className="font-sans text-lg font-bold tracking-tight text-[#1C1917]">{editingUser.name}</h3>
+                <p className="text-xs sm:text-[13px] text-[#57534E]">{editingUser.email}</p>
               </div>
               <button
                 type="button"

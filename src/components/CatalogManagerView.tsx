@@ -308,7 +308,7 @@ export function CatalogManagerView({
           <div className="w-12 h-12 rounded-full bg-[#FAF5EE] border border-[#EFEAE2] mx-auto flex items-center justify-center text-[#9A7445]">
             <Sparkles className="w-5 h-5" />
           </div>
-          <h1 className="font-serif text-3xl font-medium text-[#1C1917]">Atelier Product Studio</h1>
+          <h1 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1917]">Atelier Product Studio</h1>
           <p className="text-sm text-[#5C564F]">
             Sign in to add new pieces, upload product photography, or edit pricing and inventory in
             real time.
@@ -350,9 +350,9 @@ export function CatalogManagerView({
           <p className="text-[11px] font-semibold tracking-[0.22em] text-[#9A7445] uppercase pt-1">
             CATALOG STUDIO
           </p>
-          <h1 className="font-serif text-3xl sm:text-4xl font-medium text-[#1C1917]">
+          <h1 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1917]">
             Manage Products
-            <span className="text-sm font-sans font-normal text-[#78716C] ml-2 tabular-nums">
+            <span className="text-sm font-sans font-medium text-[#57534E] ml-2 tabular-nums">
               ({products.length})
             </span>
           </h1>
@@ -376,7 +376,7 @@ export function CatalogManagerView({
               <p className="text-[11px] font-semibold tracking-[0.18em] text-[#9A7445] uppercase">
                 {editingId ? 'EDIT PIECE' : 'UPLOAD NEW PIECE'}
               </p>
-              <h2 className="font-serif text-2xl font-medium text-[#1C1917]">
+              <h2 className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917]">
                 {editingId ? 'Edit Product Details' : 'Create Catalog Product'}
               </h2>
             </div>

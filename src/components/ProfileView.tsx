@@ -327,8 +327,8 @@ export function ProfileView({
                 </span>
               )}
             </div>
-            <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#1C1917]">{user.name}</h1>
-            <p className="text-sm text-[#6B655E]">{user.bio}</p>
+            <h1 className="font-sans text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1917]">{user.name}</h1>
+            <p className="text-sm text-[#57534E]">{user.bio}</p>
           </div>
         </div>
 
@@ -427,8 +427,8 @@ export function ProfileView({
                   <Icon className="w-5 h-5" />
                 </div>
                 <div className="min-w-0">
-                  <p className="font-medium text-sm sm:text-[15px] text-[#1C1917]">{card.title}</p>
-                  <p className="text-xs text-[#6B655E] truncate">{card.subtitle}</p>
+                  <p className="font-semibold text-sm sm:text-[15px] text-[#1C1917]">{card.title}</p>
+                  <p className="text-xs sm:text-[13px] text-[#57534E] truncate">{card.subtitle}</p>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-[#8C847B] shrink-0" />
@@ -488,7 +488,7 @@ export function ProfileView({
         >
           <div className="bg-white rounded-3xl border border-[#EFEAE2] max-w-lg w-full p-6 space-y-5 shadow-xl max-h-[85vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-xl font-medium text-[#1C1917]">
+              <h2 className="font-sans text-lg sm:text-xl font-bold tracking-tight text-[#1C1917]">
                 {panel === 'edit' && 'Edit Profile'}
                 {panel === 'addresses' && 'International Address Book'}
                 {panel === 'payments' && 'Payment Methods'}
