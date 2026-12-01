@@ -1,0 +1,6 @@
+{
+  "name": "akcodes. Atelier",
+  "description": "Modern luxury fashion storefront and wardrobe companion with secure OAuth2 authentication and real-time order tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
