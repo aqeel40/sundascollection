@@ -11,14 +11,19 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ABAYA_KAFTAN_IMAGE,
   ACCESSORIES_IMAGE,
+  BRIDAL_FESTIVE_IMAGE,
+  DEFAULT_STORE_CATEGORIES,
+  FRAGRANCE_BEAUTY_IMAGE,
   HANDBAG_IMAGE,
   HERO_EDITORIAL_IMAGE,
+  JEWELRY_STUDIO_IMAGE,
   KNIT_LOOK_IMAGE,
   MENSWEAR_IMAGE,
   SNEAKERS_IMAGE,
 } from '../data/catalog';
-import type { Product, ProductColor, UserProfile } from '../types';
+import type { Product, ProductColor, StoreCategory, UserProfile } from '../types';
 import { SafeImage } from './SafeImage';
 
 export interface ProductUpsertPayload {
@@ -42,6 +47,7 @@ export interface ProductUpsertPayload {
 interface CatalogManagerViewProps {
   user: UserProfile | null;
   products: Product[];
+  categories?: StoreCategory[];
   initialEditProductId?: string | null;
   onClearInitialEdit?: () => void;
   onBack: () => void;
@@ -52,15 +58,6 @@ interface CatalogManagerViewProps {
   onUpdateProduct: (id: string, payload: ProductUpsertPayload) => Promise<Product>;
   onDeleteProduct: (id: string) => Promise<void>;
 }
-
-const CATEGORIES: Product['category'][] = [
-  'Women',
-  'Men',
-  'Clothing',
-  'Shoes',
-  'Bags',
-  'Accessories',
-];
 
 const ALL_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'One Size', '36', '37', '38', '39', '40', '41'];
 
@@ -80,6 +77,10 @@ const PRESET_IMAGES = [
   { label: 'Knitwear Look', url: KNIT_LOOK_IMAGE },
   { label: 'Menswear Jacket', url: MENSWEAR_IMAGE },
   { label: 'Gold Accessories', url: ACCESSORIES_IMAGE },
+  { label: 'Abaya & Modest', url: ABAYA_KAFTAN_IMAGE },
+  { label: 'Bridal & Festive', url: BRIDAL_FESTIVE_IMAGE },
+  { label: 'Jewelry Suite', url: JEWELRY_STUDIO_IMAGE },
+  { label: 'Fragrance & Beauty', url: FRAGRANCE_BEAUTY_IMAGE },
 ];
 
 interface EditorFormState {
@@ -143,6 +144,7 @@ function productToFormState(product: Product): EditorFormState {
 export function CatalogManagerView({
   user,
   products,
+  categories = DEFAULT_STORE_CATEGORIES,
   initialEditProductId,
   onClearInitialEdit,
   onBack,
@@ -153,6 +155,12 @@ export function CatalogManagerView({
   onUpdateProduct,
   onDeleteProduct,
 }: CatalogManagerViewProps) {
+  const categoryOptions = Array.from(
+    new Set([
+      ...categories.map((c) => c.filterKey || c.name).filter((c) => c !== 'New In'),
+      'Clothing',
+    ])
+  );
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState<EditorFormState>(emptyFormState);
@@ -495,7 +503,7 @@ export function CatalogManagerView({
                     }
                     className="w-full h-11 px-3 rounded-xl bg-[#FAF7F2] border border-[#E5DDD1] text-sm text-[#1C1917]"
                   >
-                    {CATEGORIES.map((cat) => (
+                    {Array.from(new Set([...categoryOptions, form.category])).map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
                       </option>

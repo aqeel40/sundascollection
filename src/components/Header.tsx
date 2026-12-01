@@ -1,16 +1,19 @@
 import { Menu, Search, ShoppingBag, User as UserIcon } from 'lucide-react';
 import { getCountryByCode } from '../lib/countries';
-import type { ScreenId, UserProfile } from '../types';
+import type { CustomPage, ScreenId, UserProfile } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { PWAInstallButton } from './PWAInstallControls';
 
 interface HeaderProps {
   activeScreen: ScreenId;
+  activeCustomPageSlug?: string | null;
+  customPages?: CustomPage[];
   cartCount: number;
   user: UserProfile | null;
   countryCode: string;
   currencyCode: string;
   onNavigate: (screen: ScreenId) => void;
+  onSelectCustomPage?: (slug: string) => void;
   onOpenSearch: () => void;
   onOpenMobileGuide: () => void;
   onOpenRegionModal: () => void;
@@ -19,11 +22,14 @@ interface HeaderProps {
 
 export function Header({
   activeScreen,
+  activeCustomPageSlug,
+  customPages = [],
   cartCount,
   user,
   countryCode,
   currencyCode,
   onNavigate,
+  onSelectCustomPage,
   onOpenSearch,
   onOpenMobileGuide,
   onOpenRegionModal,
@@ -38,6 +44,7 @@ export function Header({
     { id: 'tracking', label: 'Orders' },
     ...(user?.role === 'admin' ? [{ id: 'admin' as ScreenId, label: 'Admin' }] : []),
   ];
+  const visibleCustomPages = customPages.filter((p) => p.published && p.showInNav).slice(0, 2);
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-[#ECE7DF]">
@@ -75,6 +82,25 @@ export function Header({
               </button>
             );
           })}
+          {onSelectCustomPage &&
+            visibleCustomPages.map((pg) => {
+              const isActive = activeScreen === 'page' && activeCustomPageSlug === pg.slug;
+              return (
+                <button
+                  key={pg.id}
+                  type="button"
+                  onClick={() => onSelectCustomPage(pg.slug)}
+                  className={`relative py-1.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#9A7445] rounded ${
+                    isActive ? 'text-[#1C1917]' : 'text-[#6B655E] hover:text-[#1C1917]'
+                  }`}
+                >
+                  {pg.title}
+                  {isActive && (
+                    <span className="absolute left-0 right-0 -bottom-0.5 h-[2px] bg-[#9A7445] rounded-full" />
+                  )}
+                </button>
+              );
+            })}
         </nav>
 
         {/* Zone 3: Action utilities, mobile app menu trigger & account CTA */}

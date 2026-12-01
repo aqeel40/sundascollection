@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import {
   calculateOrderTotals,
   filterProducts,
+  getCategoryImagePosition,
   getOrderStatusLabel,
   getProductSaleInfo,
   getShippingPolicyForCountry,
   MAX_ORDER_NOTE_LENGTH,
   normalizeOrderNote,
   normalizeStorefrontSettings,
+  slugifyText,
   validatePromoCode,
 } from './commerce';
 import {
@@ -160,13 +162,34 @@ test('validatePromoCode enforces minimum threshold for GOLD20', () => {
   assert.equal(valid.rate, 0.2);
 });
 
-test('filterProducts filters by category and search query', () => {
+test('filterProducts filters by category and search query across extended store departments', () => {
   const bags = filterProducts(PRODUCTS, { category: 'Bags' });
   assert.equal(bags.length, 2);
   assert.equal(bags[0].id, 'signature-handbag');
 
   const blazers = filterProducts(PRODUCTS, { query: 'blazer' });
   assert.equal(blazers.length, 2);
+
+  const abayas = filterProducts(PRODUCTS, { category: 'Abayas & Modest' });
+  assert.equal(abayas.length, 1);
+  assert.equal(abayas[0].id, 'embroidered-linen-abaya');
+
+  const bridal = filterProducts(PRODUCTS, { category: 'Bridal & Festive' });
+  assert.equal(bridal.length, 1);
+  assert.equal(bridal[0].id, 'pearl-festive-gown');
+
+  const jewelry = filterProducts(PRODUCTS, { category: 'Jewelry & Watches' });
+  assert.equal(jewelry.length, 1);
+  assert.equal(jewelry[0].id, 'sculpted-gold-jewelry-suite');
+
+  const fragrance = filterProducts(PRODUCTS, { category: 'Fragrance & Beauty' });
+  assert.equal(fragrance.length, 1);
+  assert.equal(fragrance[0].id, 'amber-oud-parfum-set');
+
+  assert.equal(slugifyText('  Eid Festive Edit 2026! '), 'eid-festive-edit-2026');
+  assert.equal(getCategoryImagePosition('/src/assets/images/hd_menswear_studio_1796034330391.jpg'), '50% 4%');
+  assert.equal(getCategoryImagePosition('/src/assets/images/abaya_kaftan_studio_1796120691828.jpg'), '50% 25%');
+  assert.equal(getCategoryImagePosition('/src/assets/images/jewelry_studio_1796120691428.jpg'), '50% 50%');
 });
 
 test('getOrderStatusLabel clamps step bounds safely', () => {

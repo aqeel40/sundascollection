@@ -1,12 +1,13 @@
 import { ArrowRight, Plus, Search, X } from 'lucide-react';
-import { DISCOVER_CATEGORIES } from '../data/catalog';
-import { filterProducts } from '../lib/commerce';
-import type { Product } from '../types';
+import { DEFAULT_STORE_CATEGORIES } from '../data/catalog';
+import { filterProducts, getCategoryImagePosition } from '../lib/commerce';
+import type { Product, StoreCategory } from '../types';
 import { ProductCard } from './ProductCard';
 import { SafeImage } from './SafeImage';
 
 interface DiscoverViewProps {
   products: Product[];
+  categories?: StoreCategory[];
   selectedCategory: string;
   searchQuery: string;
   wishlistIds: Set<string>;
@@ -19,10 +20,9 @@ interface DiscoverViewProps {
   onOpenCatalog: () => void;
 }
 
-const FILTER_TABS = ['All', 'Women', 'Men', 'Clothing', 'Outerwear', 'Shoes', 'Bags', 'Accessories', 'New In'];
-
 export function DiscoverView({
   products,
+  categories = DEFAULT_STORE_CATEGORIES,
   selectedCategory,
   searchQuery,
   wishlistIds,
@@ -34,6 +34,13 @@ export function DiscoverView({
   onToggleWishlist,
   onOpenCatalog,
 }: DiscoverViewProps) {
+  const filterTabs = Array.from(
+    new Set([
+      'All',
+      ...categories.map((c) => c.filterKey || c.name),
+      ...products.map((p) => p.category),
+    ])
+  );
   const filtered = filterProducts(products, { category: selectedCategory, query: searchQuery });
 
   return (
@@ -69,7 +76,7 @@ export function DiscoverView({
           type="search"
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
-          placeholder="Search dresses, blazers, trenches, bags, colors..."
+          placeholder="Search abayas, bridal, dresses, blazers, jewelry, perfume..."
           aria-label="Search styles, blazers, bags"
           className="w-full h-12 pl-11 pr-10 rounded-full bg-[#F7F5F1] border border-[#ECE7DF] text-sm text-[#1C1917] placeholder:text-[#8C847B] focus:outline-none focus:bg-white focus:border-[#9A7445]"
         />
@@ -87,8 +94,8 @@ export function DiscoverView({
 
       {/* Category Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist" aria-label="Product categories">
-        {FILTER_TABS.map((tab) => {
-          const active = selectedCategory === tab;
+        {filterTabs.map((tab) => {
+          const active = selectedCategory.toLowerCase() === tab.toLowerCase();
           return (
             <button
               key={tab}
@@ -111,30 +118,33 @@ export function DiscoverView({
       {/* Editorial Category Visual Grid */}
       {selectedCategory === 'All' && !searchQuery.trim() && (
         <section className="space-y-4">
-          <h2 className="font-serif text-xl sm:text-2xl font-medium text-[#1C1917]">Curated Departments</h2>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-serif text-xl sm:text-2xl font-medium text-[#1C1917]">Curated Departments</h2>
+            <span className="text-xs font-sans text-[#6B655E] tabular-nums">{categories.length} categories</span>
+          </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-            {DISCOVER_CATEGORIES.map((tile) => (
+            {categories.map((tile) => (
               <button
                 key={tile.id}
                 type="button"
-                onClick={() => onCategoryChange(tile.filterKey)}
+                onClick={() => onCategoryChange(tile.filterKey || tile.name)}
                 className="group relative aspect-[4/3] rounded-2xl overflow-hidden border border-[#ECE7DF] bg-[#FAF9F7] text-left cursor-pointer product-sheen"
               >
-                <div className="w-full h-full p-2 flex items-center justify-center">
-                  <SafeImage
-                    src={tile.image}
-                    alt={tile.label}
-                    objectPosition={tile.objectPosition || '50% 35%'}
-                    className="w-full h-full object-contain rounded-xl transition-transform duration-500 group-hover:scale-105"
-                  />
-                </div>
-                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-                <div className="absolute bottom-3.5 left-4 right-4 flex items-end justify-between gap-2">
-                  <div>
-                    <p className="font-serif text-lg sm:text-xl font-medium text-white leading-tight">
-                      {tile.label}
+                <SafeImage
+                  src={tile.image}
+                  alt={tile.name}
+                  objectPosition={getCategoryImagePosition(tile.image)}
+                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+                <div className="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-serif text-base sm:text-lg font-medium text-white leading-tight truncate">
+                      {tile.name}
                     </p>
-                    <span className="text-xs text-white/90">{tile.ctaLabel}</span>
+                    <p className="text-[11px] text-white/85 line-clamp-1">
+                      {tile.description || tile.ctaLabel}
+                    </p>
                   </div>
                   <span className="w-8 h-8 rounded-full bg-white text-[#1C1917] flex items-center justify-center shrink-0 group-hover:bg-[#9A7445] group-hover:text-white transition-colors">
                     <ArrowRight className="w-3.5 h-3.5" />

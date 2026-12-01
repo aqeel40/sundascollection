@@ -6,6 +6,7 @@ import { CatalogManagerView, type ProductUpsertPayload } from './components/Cata
 import { CheckoutView, type CheckoutOrderPayload } from './components/CheckoutView';
 import { CookieConsent } from './components/CookieConsent';
 import { CurrencyRegionModal } from './components/CurrencyRegionModal';
+import { CustomPageView } from './components/CustomPageView';
 import { DiscoverView } from './components/DiscoverView';
 import { Header } from './components/Header';
 import { HomeView } from './components/HomeView';
@@ -19,7 +20,12 @@ import { AndroidApkModal, OfflineIndicator } from './components/PWAInstallContro
 import { ProductDetailView } from './components/ProductDetailView';
 import { ProfileView } from './components/ProfileView';
 import { WishlistView } from './components/WishlistView';
-import { getColorVariantFrameIndex, PRODUCTS } from './data/catalog';
+import {
+  DEFAULT_CUSTOM_PAGES,
+  DEFAULT_STORE_CATEGORIES,
+  getColorVariantFrameIndex,
+  PRODUCTS,
+} from './data/catalog';
 import { DEFAULT_STOREFRONT_SETTINGS, getProductSaleInfo } from './lib/commerce';
 import { getCountryByCode } from './lib/countries';
 import type {
@@ -27,11 +33,13 @@ import type {
   AuthProvidersInfo,
   CartItem,
   CookieConsentState,
+  CustomPage,
   NotificationPrefs,
   OrderRecord,
   PaymentMethod,
   Product,
   ScreenId,
+  StoreCategory,
   StorefrontSettings,
   UserProfile,
   WishlistItem,
@@ -51,6 +59,12 @@ interface AuthBundleResponse {
 
 export default function App() {
   const [products, setProducts] = useState<Product[]>(PRODUCTS);
+  const [categories, setCategories] = useState<StoreCategory[]>(DEFAULT_STORE_CATEGORIES);
+  const [customPages, setCustomPages] = useState<CustomPage[]>(DEFAULT_CUSTOM_PAGES);
+  const [activeCustomPageSlug, setActiveCustomPageSlug] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('slug');
+  });
   const [pendingResetToken, setPendingResetToken] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('resetToken');
@@ -75,6 +89,7 @@ export default function App() {
       'lookbook',
       'catalog',
       'admin',
+      'page',
     ];
     if (screenParam && validScreens.includes(screenParam)) {
       return screenParam;
@@ -257,19 +272,36 @@ export default function App() {
     (async () => {
       try {
         const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-        const [prodRes, meRes, provRes, locRes, cookieRes, cfgRes] = await Promise.all([
-          fetch('/api/products', { credentials: 'include' }),
-          fetch('/api/auth/me', { credentials: 'include' }),
-          fetch('/api/auth/providers', { credentials: 'include' }),
-          fetch(`/api/locale?tz=${encodeURIComponent(tz)}`, { credentials: 'include' }),
-          fetch('/api/cookies/consent', { credentials: 'include' }),
-          fetch('/api/storefront/config', { credentials: 'include' }),
-        ]);
+        const [prodRes, meRes, provRes, locRes, cookieRes, cfgRes, catRes, pagesRes] =
+          await Promise.all([
+            fetch('/api/products', { credentials: 'include' }),
+            fetch('/api/auth/me', { credentials: 'include' }),
+            fetch('/api/auth/providers', { credentials: 'include' }),
+            fetch(`/api/locale?tz=${encodeURIComponent(tz)}`, { credentials: 'include' }),
+            fetch('/api/cookies/consent', { credentials: 'include' }),
+            fetch('/api/storefront/config', { credentials: 'include' }),
+            fetch('/api/categories', { credentials: 'include' }),
+            fetch('/api/pages', { credentials: 'include' }),
+          ]);
 
         if (cfgRes.ok && active) {
           const cfgData = await cfgRes.json();
           if (cfgData.settings) {
             setStoreSettings(cfgData.settings);
+          }
+        }
+
+        if (catRes.ok && active) {
+          const catData = await catRes.json();
+          if (Array.isArray(catData.categories) && catData.categories.length > 0) {
+            setCategories(catData.categories);
+          }
+        }
+
+        if (pagesRes.ok && active) {
+          const pagesData = await pagesRes.json();
+          if (Array.isArray(pagesData.pages)) {
+            setCustomPages(pagesData.pages);
           }
         }
 
@@ -376,6 +408,12 @@ export default function App() {
       return;
     }
     setActiveScreen(screen);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
+
+  const handleSelectCustomPage = (slug: string) => {
+    setActiveCustomPageSlug(slug);
+    setActiveScreen('page');
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
 
@@ -810,11 +848,14 @@ export default function App() {
 
       <Header
         activeScreen={activeScreen}
+        activeCustomPageSlug={activeCustomPageSlug}
+        customPages={customPages}
         cartCount={cartCount}
         user={user}
         countryCode={countryCode}
         currencyCode={currencyCode}
         onNavigate={(screen) => handleNavigate(screen)}
+        onSelectCustomPage={handleSelectCustomPage}
         onOpenSearch={() => handleNavigate('discover')}
         onOpenMobileGuide={() => setMobileGuideOpen(true)}
         onOpenRegionModal={() => setRegionModalOpen(true)}
@@ -825,6 +866,7 @@ export default function App() {
         {activeScreen === 'home' && (
           <HomeView
             products={products}
+            categories={categories}
             wishlistIds={wishlistIds}
             currencyCode={currencyCode}
             globalDiscountPct={storeSettings.globalDiscountPct}
@@ -837,6 +879,7 @@ export default function App() {
         {activeScreen === 'discover' && (
           <DiscoverView
             products={products}
+            categories={categories}
             selectedCategory={discoverCategory}
             searchQuery={searchQuery}
             wishlistIds={wishlistIds}
@@ -877,6 +920,7 @@ export default function App() {
           <CatalogManagerView
             user={user}
             products={products}
+            categories={categories}
             initialEditProductId={catalogEditProductId}
             onClearInitialEdit={() => setCatalogEditProductId(null)}
             onBack={() => handleNavigate('discover')}
@@ -964,6 +1008,24 @@ export default function App() {
 
         {activeScreen === 'lookbook' && <LookbookView onNavigate={handleNavigate} />}
 
+        {activeScreen === 'page' && (
+          <CustomPageView
+            page={
+              customPages.find((p) => p.slug === activeCustomPageSlug) ||
+              customPages.find((p) => p.published) ||
+              null
+            }
+            products={products}
+            wishlistIds={wishlistIds}
+            currencyCode={currencyCode}
+            globalDiscountPct={storeSettings.globalDiscountPct}
+            onBack={() => handleNavigate('home')}
+            onNavigate={handleNavigate}
+            onSelectProduct={handleSelectProduct}
+            onToggleWishlist={handleToggleWishlist}
+          />
+        )}
+
         {activeScreen === 'admin' && user?.role === 'admin' && (
           <AdminDashboardView
             currentUser={user}
@@ -973,6 +1035,17 @@ export default function App() {
             onNavigate={(screen) => handleNavigate(screen)}
             onOpenTokenLink={handleOpenTokenLink}
             onStoreSettingsUpdated={setStoreSettings}
+            onCategoriesUpdated={setCategories}
+            onPagesUpdated={(nextPages) =>
+              setCustomPages(nextPages.filter((p) => p.published))
+            }
+            onPreviewPage={(pg) => {
+              setCustomPages((prev) => {
+                const others = prev.filter((item) => item.id !== pg.id);
+                return [pg, ...others];
+              });
+              handleSelectCustomPage(pg.slug);
+            }}
             onToast={showToast}
           />
         )}
@@ -1135,6 +1208,19 @@ export default function App() {
             >
               Cookie Settings
             </button>
+            {customPages
+              .filter((p) => p.published)
+              .slice(0, 3)
+              .map((pg) => (
+                <button
+                  key={pg.id}
+                  type="button"
+                  onClick={() => handleSelectCustomPage(pg.slug)}
+                  className="hover:text-[#1C1917] cursor-pointer"
+                >
+                  {pg.title}
+                </button>
+              ))}
             <button
               type="button"
               onClick={() => handleNavigate('lookbook')}
@@ -1165,6 +1251,9 @@ export default function App() {
       <MobileMenuDrawer
         open={mobileMenuOpen}
         activeScreen={activeScreen}
+        activeCustomPageSlug={activeCustomPageSlug}
+        categories={categories}
+        customPages={customPages}
         cartCount={cartCount}
         wishlistCount={wishlist.length}
         user={user}
@@ -1172,6 +1261,7 @@ export default function App() {
         currencyCode={currencyCode}
         onClose={() => setMobileMenuOpen(false)}
         onNavigate={handleNavigate}
+        onSelectCustomPage={handleSelectCustomPage}
         onOpenRegionModal={() => setRegionModalOpen(true)}
         onOpenCookieSettings={() => setCookiePrefsOpen(true)}
         onOpenMobileGuide={() => setMobileGuideOpen(true)}

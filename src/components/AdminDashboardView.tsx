@@ -6,9 +6,16 @@ import {
   Copy,
   CreditCard,
   ExternalLink,
+  Eye,
+  FilePlus2,
+  FileText,
+  FolderPlus,
   KeyRound,
+  LayoutGrid,
   Mail,
   Package,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   Shield,
@@ -17,20 +24,53 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Upload,
   UserCheck,
   Users,
   X,
 } from 'lucide-react';
-import { DEFAULT_STOREFRONT_SETTINGS, ORDER_STEPS } from '../lib/commerce';
+import {
+  ABAYA_KAFTAN_IMAGE,
+  ACCESSORIES_IMAGE,
+  BRIDAL_FESTIVE_IMAGE,
+  EVENING_CLUTCH_IMAGE,
+  FRAGRANCE_BEAUTY_IMAGE,
+  HANDBAG_IMAGE,
+  HERO_EDITORIAL_IMAGE,
+  JEWELRY_STUDIO_IMAGE,
+  KNIT_LOOK_IMAGE,
+  MENSWEAR_IMAGE,
+  SILK_DRESS_IMAGE,
+  SUEDE_LOAFERS_IMAGE,
+} from '../data/catalog';
+import { DEFAULT_STOREFRONT_SETTINGS, ORDER_STEPS, getCategoryImagePosition, slugifyText } from '../lib/commerce';
 import { formatMoney, getCountryByCode } from '../lib/countries';
 import type {
   AdminDashboardSnapshot,
   AdminUserSummary,
+  CustomPage,
   OrderRecord,
   ScreenId,
+  StoreCategory,
   StorefrontSettings,
   UserProfile,
 } from '../types';
+import { SafeImage } from './SafeImage';
+
+const STUDIO_IMAGE_PRESETS = [
+  { label: 'Editorial Blazer', url: HERO_EDITORIAL_IMAGE },
+  { label: 'Abaya & Modest', url: ABAYA_KAFTAN_IMAGE },
+  { label: 'Bridal & Festive', url: BRIDAL_FESTIVE_IMAGE },
+  { label: 'Jewelry & Watches', url: JEWELRY_STUDIO_IMAGE },
+  { label: 'Fragrance & Beauty', url: FRAGRANCE_BEAUTY_IMAGE },
+  { label: 'Silk Dress', url: SILK_DRESS_IMAGE },
+  { label: 'Menswear', url: MENSWEAR_IMAGE },
+  { label: 'Knitwear & Dresses', url: KNIT_LOOK_IMAGE },
+  { label: 'Shoes & Loafers', url: SUEDE_LOAFERS_IMAGE },
+  { label: 'Signature Handbag', url: HANDBAG_IMAGE },
+  { label: 'Evening Clutch', url: EVENING_CLUTCH_IMAGE },
+  { label: 'Accessories', url: ACCESSORIES_IMAGE },
+];
 
 interface AdminDashboardViewProps {
   currentUser: UserProfile;
@@ -40,10 +80,13 @@ interface AdminDashboardViewProps {
   onNavigate: (screen: ScreenId) => void;
   onOpenTokenLink: (url: string) => void;
   onStoreSettingsUpdated?: (settings: StorefrontSettings) => void;
+  onCategoriesUpdated?: (categories: StoreCategory[]) => void;
+  onPagesUpdated?: (pages: CustomPage[]) => void;
+  onPreviewPage?: (page: CustomPage) => void;
   onToast: (message: string) => void;
 }
 
-type AdminTab = 'overview' | 'infrastructure' | 'users' | 'orders' | 'payments' | 'outbox';
+type AdminTab = 'overview' | 'infrastructure' | 'categories' | 'pages' | 'users' | 'orders' | 'payments' | 'outbox';
 
 export function AdminDashboardView({
   currentUser,
@@ -53,6 +96,9 @@ export function AdminDashboardView({
   onNavigate,
   onOpenTokenLink,
   onStoreSettingsUpdated,
+  onCategoriesUpdated,
+  onPagesUpdated,
+  onPreviewPage,
   onToast,
 }: AdminDashboardViewProps) {
   const [tab, setTab] = useState<AdminTab>('overview');
@@ -67,6 +113,39 @@ export function AdminDashboardView({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [infraForm, setInfraForm] = useState<StorefrontSettings>(DEFAULT_STOREFRONT_SETTINGS);
   const [savingInfra, setSavingInfra] = useState(false);
+
+  // Category CRUD Form State
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [catFormOpen, setCatFormOpen] = useState(false);
+  const [catSaving, setCatSaving] = useState(false);
+  const [catUploading, setCatUploading] = useState(false);
+  const [catForm, setCatForm] = useState({
+    name: '',
+    filterKey: '',
+    ctaLabel: 'Shop Now',
+    sortOrder: '13',
+    description: '',
+    image: ABAYA_KAFTAN_IMAGE,
+    showOnHome: true,
+  });
+
+  // Custom Page Builder Form State
+  const [editingPageId, setEditingPageId] = useState<string | null>(null);
+  const [pageFormOpen, setPageFormOpen] = useState(false);
+  const [pageSaving, setPageSaving] = useState(false);
+  const [pageUploading, setPageUploading] = useState(false);
+  const [pageForm, setPageForm] = useState({
+    title: '',
+    slug: '',
+    subtitle: '',
+    heroImage: BRIDAL_FESTIVE_IMAGE,
+    body: '',
+    ctaLabel: 'Explore Collection',
+    ctaCategory: 'Women',
+    showInNav: true,
+    published: true,
+  });
+
   const [editingUser, setEditingUser] = useState<AdminUserSummary | null>(null);
   const [userCustomForm, setUserCustomForm] = useState({
     role: 'customer' as 'admin' | 'customer',
@@ -86,6 +165,12 @@ export function AdminDashboardView({
       if (data.storeSettings) {
         setInfraForm(data.storeSettings);
         onStoreSettingsUpdated?.(data.storeSettings);
+      }
+      if (Array.isArray(data.categories)) {
+        onCategoriesUpdated?.(data.categories);
+      }
+      if (Array.isArray(data.pages)) {
+        onPagesUpdated?.(data.pages);
       }
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Unable to load admin console.');
@@ -333,6 +418,236 @@ export function AdminDashboardView({
     }
   };
 
+  const uploadAdminAsset = async (file: File): Promise<string> => {
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      throw new Error('Please choose a PNG, JPG, or WEBP image.');
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      throw new Error('Image must be smaller than 4 MB.');
+    }
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('Failed to read selected file.'));
+      reader.readAsDataURL(file);
+    });
+    const res = await apiFetch<{ url: string }>('/api/uploads/product-image', {
+      method: 'POST',
+      body: JSON.stringify({ dataUrl }),
+    });
+    return res.url;
+  };
+
+  const openCreateCategory = () => {
+    setEditingCatId(null);
+    setCatForm({
+      name: '',
+      filterKey: '',
+      ctaLabel: 'Shop Now',
+      sortOrder: String((snapshot?.categories.length || 12) + 1),
+      description: '',
+      image: ABAYA_KAFTAN_IMAGE,
+      showOnHome: true,
+    });
+    setCatFormOpen(true);
+  };
+
+  const openEditCategory = (cat: StoreCategory) => {
+    setEditingCatId(cat.id);
+    setCatForm({
+      name: cat.name,
+      filterKey: cat.filterKey,
+      ctaLabel: cat.ctaLabel,
+      sortOrder: String(cat.sortOrder),
+      description: cat.description,
+      image: cat.image,
+      showOnHome: cat.showOnHome,
+    });
+    setCatFormOpen(true);
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!catForm.name.trim() || catForm.name.trim().length < 2) {
+      onToast('Category name must be at least 2 characters.');
+      return;
+    }
+    setCatSaving(true);
+    try {
+      const payload = {
+        name: catForm.name.trim(),
+        filterKey: catForm.filterKey.trim() || catForm.name.trim(),
+        ctaLabel: catForm.ctaLabel.trim() || `Shop ${catForm.name.trim()}`,
+        sortOrder: Number(catForm.sortOrder) || 15,
+        description: catForm.description.trim() || 'Curated collection for your seasonal wardrobe.',
+        image: catForm.image,
+        showOnHome: catForm.showOnHome,
+      };
+      const res = editingCatId
+        ? await apiFetch<{ categories: StoreCategory[]; snapshot: AdminDashboardSnapshot }>(
+            `/api/admin/categories/${editingCatId}`,
+            { method: 'PATCH', body: JSON.stringify(payload) }
+          )
+        : await apiFetch<{ categories: StoreCategory[]; snapshot: AdminDashboardSnapshot }>(
+            '/api/admin/categories',
+            { method: 'POST', body: JSON.stringify(payload) }
+          );
+      setSnapshot(res.snapshot);
+      onCategoriesUpdated?.(res.categories);
+      setCatFormOpen(false);
+      setEditingCatId(null);
+      onToast(editingCatId ? 'Category updated' : 'New category added to storefront');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to save category.');
+    } finally {
+      setCatSaving(false);
+    }
+  };
+
+  const handleToggleCategoryHome = async (cat: StoreCategory) => {
+    setBusyId(cat.id);
+    try {
+      const res = await apiFetch<{ categories: StoreCategory[]; snapshot: AdminDashboardSnapshot }>(
+        `/api/admin/categories/${cat.id}`,
+        { method: 'PATCH', body: JSON.stringify({ showOnHome: !cat.showOnHome }) }
+      );
+      setSnapshot(res.snapshot);
+      onCategoriesUpdated?.(res.categories);
+      onToast(
+        !cat.showOnHome
+          ? `"${cat.name}" is now visible in Home Category Box`
+          : `"${cat.name}" hidden from Home Category Box`
+      );
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to update category.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: StoreCategory) => {
+    setBusyId(`del_cat_${cat.id}`);
+    try {
+      const res = await apiFetch<{ categories: StoreCategory[]; snapshot: AdminDashboardSnapshot }>(
+        `/api/admin/categories/${cat.id}`,
+        { method: 'DELETE' }
+      );
+      setSnapshot(res.snapshot);
+      onCategoriesUpdated?.(res.categories);
+      onToast(`Removed category "${cat.name}"`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to delete category.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openCreatePage = () => {
+    setEditingPageId(null);
+    setPageForm({
+      title: '',
+      slug: '',
+      subtitle: '',
+      heroImage: BRIDAL_FESTIVE_IMAGE,
+      body: '',
+      ctaLabel: 'Explore Collection',
+      ctaCategory: snapshot?.categories[0]?.filterKey || 'Women',
+      showInNav: true,
+      published: true,
+    });
+    setPageFormOpen(true);
+  };
+
+  const openEditPage = (pg: CustomPage) => {
+    setEditingPageId(pg.id);
+    setPageForm({
+      title: pg.title,
+      slug: pg.slug,
+      subtitle: pg.subtitle,
+      heroImage: pg.heroImage || HERO_EDITORIAL_IMAGE,
+      body: pg.body,
+      ctaLabel: pg.ctaLabel || '',
+      ctaCategory: pg.ctaCategory || 'Women',
+      showInNav: pg.showInNav,
+      published: pg.published,
+    });
+    setPageFormOpen(true);
+  };
+
+  const handleSavePage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pageForm.title.trim() || pageForm.title.trim().length < 2) {
+      onToast('Page title must be at least 2 characters.');
+      return;
+    }
+    setPageSaving(true);
+    try {
+      const payload = {
+        title: pageForm.title.trim(),
+        slug: pageForm.slug.trim() || slugifyText(pageForm.title),
+        subtitle: pageForm.subtitle.trim(),
+        heroImage: pageForm.heroImage || null,
+        body: pageForm.body.trim() || 'Curated luxury pieces from Sundas Collection .com.',
+        ctaLabel: pageForm.ctaLabel.trim() || null,
+        ctaCategory: pageForm.ctaCategory.trim() || null,
+        showInNav: pageForm.showInNav,
+        published: pageForm.published,
+      };
+      const res = editingPageId
+        ? await apiFetch<{ pages: CustomPage[]; snapshot: AdminDashboardSnapshot }>(
+            `/api/admin/pages/${editingPageId}`,
+            { method: 'PATCH', body: JSON.stringify(payload) }
+          )
+        : await apiFetch<{ pages: CustomPage[]; snapshot: AdminDashboardSnapshot }>(
+            '/api/admin/pages',
+            { method: 'POST', body: JSON.stringify(payload) }
+          );
+      setSnapshot(res.snapshot);
+      onPagesUpdated?.(res.pages);
+      setPageFormOpen(false);
+      setEditingPageId(null);
+      onToast(editingPageId ? 'Custom page updated' : 'New page published to storefront');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to save page.');
+    } finally {
+      setPageSaving(false);
+    }
+  };
+
+  const handleTogglePagePublish = async (pg: CustomPage) => {
+    setBusyId(pg.id);
+    try {
+      const res = await apiFetch<{ pages: CustomPage[]; snapshot: AdminDashboardSnapshot }>(
+        `/api/admin/pages/${pg.id}`,
+        { method: 'PATCH', body: JSON.stringify({ published: !pg.published }) }
+      );
+      setSnapshot(res.snapshot);
+      onPagesUpdated?.(res.pages);
+      onToast(!pg.published ? `Published "${pg.title}"` : `Moved "${pg.title}" to Draft`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to update page status.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeletePage = async (pg: CustomPage) => {
+    setBusyId(`del_page_${pg.id}`);
+    try {
+      const res = await apiFetch<{ pages: CustomPage[]; snapshot: AdminDashboardSnapshot }>(
+        `/api/admin/pages/${pg.id}`,
+        { method: 'DELETE' }
+      );
+      setSnapshot(res.snapshot);
+      onPagesUpdated?.(res.pages);
+      onToast(`Deleted page "${pg.title}"`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to delete page.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   if (loading && !snapshot) {
     return (
       <div className="space-y-6 pb-10">
@@ -453,6 +768,8 @@ export function AdminDashboardView({
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist">
         {[
           { id: 'overview' as const, label: 'Live Feed', icon: Activity },
+          { id: 'categories' as const, label: `Categories (${snapshot.categories.length})`, icon: LayoutGrid },
+          { id: 'pages' as const, label: `Pages (${snapshot.pages.length})`, icon: FileText },
           { id: 'infrastructure' as const, label: 'Infrastructure', icon: SlidersHorizontal },
           { id: 'users' as const, label: `User Control (${snapshot.users.length})`, icon: Users },
           { id: 'orders' as const, label: `Orders (${snapshot.orders.length})`, icon: Package },
@@ -711,6 +1028,565 @@ export function AdminDashboardView({
             </label>
           </div>
         </form>
+      )}
+
+      {/* TAB: Storefront Categories Manager */}
+      {tab === 'categories' && (
+        <section className="space-y-5">
+          <div className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1 max-w-xl">
+              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#9A7445] uppercase">
+                HOME SCREEN &amp; DISCOVER DEPARTMENTS
+              </p>
+              <h2 className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917]">
+                Store Categories Manager
+              </h2>
+              <p className="text-xs sm:text-[13px] text-[#57534E]">
+                Add new categories, choose studio images, and toggle &ldquo;Show on Home Box&rdquo; to display any category directly inside the Home Screen Category Box.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openCreateCategory}
+              className="h-10 px-5 rounded-full bg-[#1C1917] text-white text-xs font-medium hover:bg-[#332E2A] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+            >
+              <FolderPlus className="w-4 h-4 text-[#D4B07A]" />
+              <span>Add New Category</span>
+            </button>
+          </div>
+
+          {catFormOpen && (
+            <form
+              onSubmit={handleSaveCategory}
+              className="bg-white rounded-3xl border border-[#E5D7C3] p-5 sm:p-7 space-y-5 shadow-sm"
+            >
+              <div className="flex items-center justify-between border-b border-[#EFEAE2] pb-3">
+                <h3 className="font-sans text-lg font-bold tracking-tight text-[#1C1917]">
+                  {editingCatId ? 'Edit Store Category' : 'Create New Store Category'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setCatFormOpen(false)}
+                  aria-label="Close category editor"
+                  className="w-8 h-8 rounded-full bg-[#FAF7F2] flex items-center justify-center text-[#1C1917] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-4 space-y-3">
+                  <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-[#FAF9F7] border border-[#ECE7DF]">
+                    <SafeImage
+                      src={catForm.image}
+                      alt={catForm.name || 'Category preview'}
+                      objectPosition={getCategoryImagePosition(catForm.image)}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <label className="w-full h-10 rounded-full bg-[#FAF7F2] border border-[#9A7445] text-xs font-medium text-[#1C1917] hover:bg-[#F3ECE1] inline-flex items-center justify-center gap-2 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5 text-[#9A7445]" />
+                    <span>{catUploading ? 'Uploading Photo…' : 'Upload Category Image'}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        setCatUploading(true);
+                        try {
+                          const url = await uploadAdminAsset(f);
+                          setCatForm((prev) => ({ ...prev, image: url }));
+                          onToast('Category image uploaded');
+                        } catch (err) {
+                          onToast(err instanceof Error ? err.message : 'Upload failed');
+                        } finally {
+                          setCatUploading(false);
+                        }
+                      }}
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {STUDIO_IMAGE_PRESETS.slice(0, 8).map((preset) => (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => setCatForm((prev) => ({ ...prev, image: preset.url }))}
+                        title={preset.label}
+                        className={`aspect-square rounded-lg overflow-hidden border-2 cursor-pointer ${
+                          catForm.image === preset.url ? 'border-[#9A7445]' : 'border-[#ECE7DF]'
+                        }`}
+                      >
+                        <SafeImage src={preset.url} alt={preset.label} className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[#5C564F]">Category Name *</span>
+                    <input
+                      type="text"
+                      required
+                      value={catForm.name}
+                      onChange={(e) =>
+                        setCatForm((prev) => ({
+                          ...prev,
+                          name: e.target.value,
+                          filterKey: editingCatId ? prev.filterKey : e.target.value,
+                        }))
+                      }
+                      placeholder="e.g. Summer Linen, Lawn & Pret, Kids Wear"
+                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[#5C564F]">Product Filter Tag</span>
+                    <input
+                      type="text"
+                      value={catForm.filterKey}
+                      onChange={(e) => setCatForm((prev) => ({ ...prev, filterKey: e.target.value }))}
+                      placeholder="Matches product category / tag"
+                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[#5C564F]">Box Subtitle / CTA</span>
+                    <input
+                      type="text"
+                      value={catForm.ctaLabel}
+                      onChange={(e) => setCatForm((prev) => ({ ...prev, ctaLabel: e.target.value }))}
+                      placeholder="e.g. Shop Linen"
+                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[#5C564F]">Display Order</span>
+                    <input
+                      type="number"
+                      min={1}
+                      max={999}
+                      value={catForm.sortOrder}
+                      onChange={(e) => setCatForm((prev) => ({ ...prev, sortOrder: e.target.value }))}
+                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917] tabular-nums"
+                    />
+                  </label>
+
+                  <label className="sm:col-span-2 block space-y-1">
+                    <span className="font-medium text-[#5C564F]">Department Description</span>
+                    <textarea
+                      rows={2}
+                      value={catForm.description}
+                      onChange={(e) => setCatForm((prev) => ({ ...prev, description: e.target.value }))}
+                      placeholder="Short editorial description shown in Discover & Store pages..."
+                      className="w-full p-3 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                    />
+                  </label>
+
+                  <label className="sm:col-span-2 p-3.5 rounded-2xl border border-[#E5D7C3] bg-[#FAF5EE] flex items-center justify-between gap-3 cursor-pointer">
+                    <span className="text-xs font-semibold text-[#1C1917]">
+                      Show on Home Screen Category Box
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={catForm.showOnHome}
+                      onChange={(e) => setCatForm((prev) => ({ ...prev, showOnHome: e.target.checked }))}
+                      className="w-4 h-4 accent-[#9A7445]"
+                    />
+                  </label>
+
+                  <div className="sm:col-span-2 flex justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setCatFormOpen(false)}
+                      className="px-4 py-2 rounded-full bg-[#FAF7F2] border border-[#E5DDD1] text-xs font-medium text-[#1C1917] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={catSaving || catUploading}
+                      className="px-5 py-2 rounded-full bg-[#1C1917] text-white text-xs font-medium hover:bg-[#332E2A] disabled:opacity-50 cursor-pointer"
+                    >
+                      {catSaving ? 'Saving…' : editingCatId ? 'Save Category' : 'Add Category to Store'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {snapshot.categories.map((cat) => (
+              <article
+                key={cat.id}
+                className="bg-white rounded-2xl border border-[#ECE7DF] overflow-hidden flex flex-col"
+              >
+                <div className="aspect-[16/10] bg-[#FAF9F7] relative overflow-hidden border-b border-[#EFEAE2]">
+                  <SafeImage
+                    src={cat.image}
+                    alt={cat.name}
+                    objectPosition={getCategoryImagePosition(cat.image)}
+                    className="w-full h-full object-cover"
+                  />
+                  <span
+                    className={`absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wide ${
+                      cat.showOnHome
+                        ? 'bg-[#1C1917] text-white'
+                        : 'bg-white/90 text-[#5C564F] border border-[#E5DDD1]'
+                    }`}
+                  >
+                    {cat.showOnHome ? 'On Home Box' : 'Hidden on Home'}
+                  </span>
+                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-white/90 text-[11px] font-semibold text-[#1C1917] tabular-nums">
+                    #{cat.sortOrder}
+                  </span>
+                </div>
+                <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                  <div className="space-y-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="font-sans font-bold text-sm text-[#1C1917]">{cat.name}</h3>
+                      <span className="text-[11px] font-medium text-[#8C6435]">{cat.ctaLabel}</span>
+                    </div>
+                    <p className="text-xs text-[#57534E] line-clamp-2">{cat.description}</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-[#F2EDE5]">
+                    <button
+                      type="button"
+                      disabled={busyId === cat.id}
+                      onClick={() => handleToggleCategoryHome(cat)}
+                      className={`h-8 px-3 rounded-full text-xs font-medium cursor-pointer border ${
+                        cat.showOnHome
+                          ? 'bg-[#FAF5EE] border-[#E5D7C3] text-[#8C6435]'
+                          : 'bg-[#F3F8F1] border-[#CBE0C3] text-[#2E6225]'
+                      }`}
+                    >
+                      {cat.showOnHome ? 'Hide from Home' : 'Show on Home'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditCategory(cat)}
+                      className="h-8 px-3 rounded-full bg-[#FAF9F7] border border-[#ECE7DF] text-xs font-medium text-[#1C1917] hover:border-[#9A7445] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Pencil className="w-3 h-3 text-[#9A7445]" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyId === `del_cat_${cat.id}`}
+                      onClick={() => handleDeleteCategory(cat)}
+                      aria-label={`Delete category ${cat.name}`}
+                      className="w-8 h-8 rounded-full bg-white border border-[#ECE7DF] text-[#78716C] hover:text-[#A34232] hover:border-[#E8C4BA] flex items-center justify-center cursor-pointer ml-auto"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* TAB: Custom Storefront Pages Builder */}
+      {tab === 'pages' && (
+        <section className="space-y-5">
+          <div className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1 max-w-xl">
+              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#9A7445] uppercase">
+                STOREFRONT PAGE BUILDER
+              </p>
+              <h2 className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917]">
+                Custom Pages &amp; Campaigns
+              </h2>
+              <p className="text-xs sm:text-[13px] text-[#57534E]">
+                Create new storefront pages (e.g. Eid Edit, Bridal Appointments, Brand Story, Size Guide) and publish them to Header &amp; Mobile Menu.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={openCreatePage}
+              className="h-10 px-5 rounded-full bg-[#1C1917] text-white text-xs font-medium hover:bg-[#332E2A] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
+            >
+              <FilePlus2 className="w-4 h-4 text-[#D4B07A]" />
+              <span>Create New Page</span>
+            </button>
+          </div>
+
+          {pageFormOpen && (
+            <form
+              onSubmit={handleSavePage}
+              className="bg-white rounded-3xl border border-[#E5D7C3] p-5 sm:p-7 space-y-5 shadow-sm"
+            >
+              <div className="flex items-center justify-between border-b border-[#EFEAE2] pb-3">
+                <h3 className="font-sans text-lg font-bold tracking-tight text-[#1C1917]">
+                  {editingPageId ? 'Edit Custom Page' : 'Build New Storefront Page'}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPageFormOpen(false)}
+                  aria-label="Close page builder"
+                  className="w-8 h-8 rounded-full bg-[#FAF7F2] flex items-center justify-center text-[#1C1917] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="lg:col-span-4 space-y-3">
+                  <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-[#FAF9F7] border border-[#ECE7DF]">
+                    <SafeImage
+                      src={pageForm.heroImage || HERO_EDITORIAL_IMAGE}
+                      alt={pageForm.title || 'Page hero preview'}
+                      objectPosition={getCategoryImagePosition(pageForm.heroImage || HERO_EDITORIAL_IMAGE)}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <label className="w-full h-10 rounded-full bg-[#FAF7F2] border border-[#9A7445] text-xs font-medium text-[#1C1917] hover:bg-[#F3ECE1] inline-flex items-center justify-center gap-2 cursor-pointer">
+                    <Upload className="w-3.5 h-3.5 text-[#9A7445]" />
+                    <span>{pageUploading ? 'Uploading Banner…' : 'Upload Hero Banner'}</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        setPageUploading(true);
+                        try {
+                          const url = await uploadAdminAsset(f);
+                          setPageForm((prev) => ({ ...prev, heroImage: url }));
+                          onToast('Hero banner uploaded');
+                        } catch (err) {
+                          onToast(err instanceof Error ? err.message : 'Upload failed');
+                        } finally {
+                          setPageUploading(false);
+                        }
+                      }}
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {STUDIO_IMAGE_PRESETS.slice(0, 8).map((preset) => (
+                      <button
+                        key={preset.url}
+                        type="button"
+                        onClick={() => setPageForm((prev) => ({ ...prev, heroImage: preset.url }))}
+                        title={preset.label}
+                        className={`aspect-square rounded-lg overflow-hidden border-2 cursor-pointer ${
+                          pageForm.heroImage === preset.url ? 'border-[#9A7445]' : 'border-[#ECE7DF]'
+                        }`}
+                      >
+                        <SafeImage src={preset.url} alt={preset.label} className="w-full h-full object-cover" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[#5C564F]">Page Title *</span>
+                    <input
+                      type="text"
+                      required
+                      value={pageForm.title}
+                      onChange={(e) =>
+                        setPageForm((prev) => ({
+                          ...prev,
+                          title: e.target.value,
+                          slug: editingPageId ? prev.slug : slugifyText(e.target.value),
+                        }))
+                      }
+                      placeholder="e.g. Eid Festive Edit"
+                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[#5C564F]">URL Slug</span>
+                    <input
+                      type="text"
+                      value={pageForm.slug}
+                      onChange={(e) => setPageForm((prev) => ({ ...prev, slug: slugifyText(e.target.value) }))}
+                      placeholder="eid-festive-edit"
+                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm font-mono text-[#1C1917]"
+                    />
+                  </label>
+
+                  <label className="sm:col-span-2 block space-y-1">
+                    <span className="font-medium text-[#5C564F]">Subtitle / Lead Headline</span>
+                    <input
+                      type="text"
+                      value={pageForm.subtitle}
+                      onChange={(e) => setPageForm((prev) => ({ ...prev, subtitle: e.target.value }))}
+                      placeholder="Crafted with luminous silks and hand-embroidered details..."
+                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                    />
+                  </label>
+
+                  <label className="sm:col-span-2 block space-y-1">
+                    <span className="font-medium text-[#5C564F]">Page Story &amp; Details</span>
+                    <textarea
+                      rows={4}
+                      value={pageForm.body}
+                      onChange={(e) => setPageForm((prev) => ({ ...prev, body: e.target.value }))}
+                      placeholder="Write your full page description or campaign story here..."
+                      className="w-full p-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[#5C564F]">CTA Button Text</span>
+                    <input
+                      type="text"
+                      value={pageForm.ctaLabel}
+                      onChange={(e) => setPageForm((prev) => ({ ...prev, ctaLabel: e.target.value }))}
+                      placeholder="Shop Festive Edit"
+                      className="w-full h-10 px-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                    />
+                  </label>
+
+                  <label className="block space-y-1">
+                    <span className="font-medium text-[#5C564F]">Link Products From Category</span>
+                    <select
+                      value={pageForm.ctaCategory}
+                      onChange={(e) => setPageForm((prev) => ({ ...prev, ctaCategory: e.target.value }))}
+                      className="w-full h-10 px-3 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                    >
+                      <option value="All">All Products</option>
+                      {snapshot.categories.map((cat) => (
+                        <option key={cat.id} value={cat.filterKey || cat.name}>
+                          {cat.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="p-3 rounded-2xl border border-[#ECE7DF] bg-[#FAF9F7] flex items-center justify-between gap-2 cursor-pointer">
+                    <span className="text-xs font-medium text-[#1C1917]">Show in Header &amp; Mobile Menu</span>
+                    <input
+                      type="checkbox"
+                      checked={pageForm.showInNav}
+                      onChange={(e) => setPageForm((prev) => ({ ...prev, showInNav: e.target.checked }))}
+                      className="w-4 h-4 accent-[#9A7445]"
+                    />
+                  </label>
+
+                  <label className="p-3 rounded-2xl border border-[#E5D7C3] bg-[#FAF5EE] flex items-center justify-between gap-2 cursor-pointer">
+                    <span className="text-xs font-medium text-[#1C1917]">Published Live</span>
+                    <input
+                      type="checkbox"
+                      checked={pageForm.published}
+                      onChange={(e) => setPageForm((prev) => ({ ...prev, published: e.target.checked }))}
+                      className="w-4 h-4 accent-[#9A7445]"
+                    />
+                  </label>
+
+                  <div className="sm:col-span-2 flex justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setPageFormOpen(false)}
+                      className="px-4 py-2 rounded-full bg-[#FAF7F2] border border-[#E5DDD1] text-xs font-medium text-[#1C1917] cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={pageSaving || pageUploading}
+                      className="px-5 py-2 rounded-full bg-[#1C1917] text-white text-xs font-medium hover:bg-[#332E2A] disabled:opacity-50 cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{pageSaving ? 'Saving…' : editingPageId ? 'Save Page Updates' : 'Publish Page'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </form>
+          )}
+
+          <div className="space-y-3">
+            {snapshot.pages.map((pg) => (
+              <article
+                key={pg.id}
+                className="bg-white rounded-2xl border border-[#ECE7DF] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="flex items-start gap-3.5 min-w-0">
+                  {pg.heroImage && (
+                    <div className="w-20 h-16 rounded-xl overflow-hidden bg-[#FAF9F7] border border-[#ECE7DF] shrink-0">
+                      <SafeImage src={pg.heroImage} alt={pg.title} className="w-full h-full object-cover" />
+                    </div>
+                  )}
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-sans font-bold text-sm sm:text-base text-[#1C1917]">
+                        {pg.title}
+                      </h3>
+                      <span className="text-[11px] font-mono text-[#6B655E]">/{pg.slug}</span>
+                      <span
+                        className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                          pg.published
+                            ? 'bg-[#F3F8F1] text-[#2E6225]'
+                            : 'bg-[#FAF5EE] text-[#8C6435]'
+                        }`}
+                      >
+                        {pg.published ? 'Published' : 'Draft'}
+                      </span>
+                      {pg.showInNav && (
+                        <span className="text-[11px] font-medium text-[#8C6435]">· In Menu</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-[#57534E] line-clamp-1">{pg.subtitle || pg.body}</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {onPreviewPage && (
+                    <button
+                      type="button"
+                      onClick={() => onPreviewPage(pg)}
+                      className="h-8 px-3 rounded-full bg-[#1C1917] text-white text-xs font-medium hover:bg-[#332E2A] inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-[#D4B07A]" />
+                      <span>Preview Page</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busyId === pg.id}
+                    onClick={() => handleTogglePagePublish(pg)}
+                    className="h-8 px-3 rounded-full bg-[#FAF9F7] border border-[#ECE7DF] text-xs font-medium text-[#1C1917] hover:border-[#9A7445] cursor-pointer"
+                  >
+                    {pg.published ? 'Unpublish' : 'Publish'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditPage(pg)}
+                    className="h-8 px-3 rounded-full bg-white border border-[#ECE7DF] text-xs font-medium text-[#1C1917] hover:border-[#9A7445] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Pencil className="w-3 h-3 text-[#9A7445]" />
+                    <span>Edit</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId === `del_page_${pg.id}`}
+                    onClick={() => handleDeletePage(pg)}
+                    aria-label={`Delete page ${pg.title}`}
+                    className="w-8 h-8 rounded-full bg-white border border-[#ECE7DF] text-[#78716C] hover:text-[#A34232] hover:border-[#E8C4BA] flex items-center justify-center cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {/* TAB 2: Single-User & Multi-User Control */}

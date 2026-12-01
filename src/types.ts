@@ -10,7 +10,8 @@ export type ScreenId =
   | 'auth'
   | 'lookbook'
   | 'catalog'
-  | 'admin';
+  | 'admin'
+  | 'page';
 
 export interface ProductColor {
   name: string;
@@ -30,7 +31,7 @@ export interface ProductGalleryFrame {
 export interface Product {
   id: string;
   title: string;
-  category: 'Women' | 'Men' | 'Clothing' | 'Shoes' | 'Bags' | 'Accessories';
+  category: string;
   subCategory: string;
   price: number;
   originalPrice?: number;
@@ -99,6 +100,33 @@ export interface StorefrontSettings {
   maintenanceMode: boolean;
   updatedAt: string;
   updatedBy: string;
+}
+
+export interface StoreCategory {
+  id: string;
+  name: string;
+  slug: string;
+  filterKey: string;
+  description: string;
+  ctaLabel: string;
+  image: string;
+  showOnHome: boolean;
+  sortOrder: number;
+  createdAt?: string;
+}
+
+export interface CustomPage {
+  id: string;
+  title: string;
+  slug: string;
+  subtitle: string;
+  heroImage?: string | null;
+  body: string;
+  ctaLabel?: string | null;
+  ctaCategory?: string | null;
+  showInNav: boolean;
+  published: boolean;
+  updatedAt: string;
 }
 
 export interface Address {
@@ -252,6 +280,8 @@ export interface AdminDashboardSnapshot {
   outbox: OutboxEmailRecord[];
   events: AdminActivityEvent[];
   storeSettings: StorefrontSettings;
+  categories: StoreCategory[];
+  pages: CustomPage[];
   systemStatus: {
     smtpConfigured: boolean;
     stripeConfigured: boolean;

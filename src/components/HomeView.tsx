@@ -8,20 +8,20 @@ import {
   ShoppingBag,
   User,
 } from 'lucide-react';
-import type { Product, ScreenId } from '../types';
+import type { Product, ScreenId, StoreCategory } from '../types';
 import {
-  ACCESSORIES_IMAGE,
+  DEFAULT_STORE_CATEGORIES,
   EVENING_CLUTCH_IMAGE,
   HERO_EDITORIAL_IMAGE,
   MENSWEAR_IMAGE,
-  SILK_DRESS_IMAGE,
-  SUEDE_LOAFERS_IMAGE,
 } from '../data/catalog';
+import { getCategoryImagePosition } from '../lib/commerce';
 import { ProductCard } from './ProductCard';
 import { SafeImage } from './SafeImage';
 
 interface HomeViewProps {
   products: Product[];
+  categories?: StoreCategory[];
   wishlistIds: Set<string>;
   currencyCode: string;
   globalDiscountPct?: number;
@@ -57,17 +57,9 @@ const HERO_SLIDES = [
   },
 ];
 
-const QUICK_CATEGORIES = [
-  { label: 'Women', filter: 'Women', image: SILK_DRESS_IMAGE },
-  { label: 'Men', filter: 'Men', image: MENSWEAR_IMAGE },
-  { label: 'New In', filter: 'New In', image: HERO_EDITORIAL_IMAGE },
-  { label: 'Shoes', filter: 'Shoes', image: SUEDE_LOAFERS_IMAGE },
-  { label: 'Bags', filter: 'Bags', image: EVENING_CLUTCH_IMAGE },
-  { label: 'Accessories', filter: 'Accessories', image: ACCESSORIES_IMAGE },
-];
-
 export function HomeView({
   products,
+  categories = DEFAULT_STORE_CATEGORIES,
   wishlistIds,
   currencyCode,
   globalDiscountPct = 0,
@@ -76,7 +68,10 @@ export function HomeView({
   onNavigate,
 }: HomeViewProps) {
   const [slideIdx, setSlideIdx] = useState(0);
-  const [selectedQuickCat, setSelectedQuickCat] = useState('Women');
+  const homeCategories = categories.filter((c) => c.showOnHome);
+  const [selectedQuickCat, setSelectedQuickCat] = useState<string>(
+    homeCategories[0]?.name || 'Women'
+  );
 
   const activeSlide = HERO_SLIDES[slideIdx];
   const featured = products.filter((p) => p.isFeatured).slice(0, 6);
@@ -141,40 +136,60 @@ export function HomeView({
         </div>
       </section>
 
-      {/* Balanced 6-Tile Category Quick Rail */}
-      <section aria-label="Shop by category">
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5 sm:gap-5">
-          {QUICK_CATEGORIES.map((cat) => {
-            const isSelected = selectedQuickCat === cat.label;
+      {/* Full Store Category Box Grid — Edge-to-Edge Fitted Imagery */}
+      <section aria-label="Shop by category" className="space-y-4">
+        <div className="flex items-baseline justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold tracking-[0.2em] text-[#9A7445] uppercase">
+              ONLINE DEPARTMENTS
+            </p>
+            <h2 className="font-serif text-2xl sm:text-[28px] font-medium text-[#1C1917]">
+              Shop by Category
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('discover', 'All')}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-[#9A7445] hover:text-[#7D5C34] whitespace-nowrap cursor-pointer"
+          >
+            <span>All Departments</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+          {homeCategories.map((cat) => {
+            const isSelected = selectedQuickCat === cat.name;
             return (
               <button
-                key={cat.label}
+                key={cat.id}
                 type="button"
                 onClick={() => {
-                  setSelectedQuickCat(cat.label);
-                  onNavigate('discover', cat.filter);
+                  setSelectedQuickCat(cat.name);
+                  onNavigate('discover', cat.filterKey || cat.name);
                 }}
-                className={`flex flex-col items-center justify-center gap-2 p-2.5 sm:p-3 rounded-2xl border transition-all group cursor-pointer ${
+                className={`flex flex-col overflow-hidden rounded-2xl border text-left transition-all group cursor-pointer bg-white ${
                   isSelected
-                    ? 'bg-[#FCFBF9] border-[#9A7445] shadow-xs'
-                    : 'bg-white border-[#ECE7DF] hover:border-[#9A7445]/70'
+                    ? 'border-[#9A7445] shadow-sm ring-1 ring-[#9A7445]/25'
+                    : 'border-[#ECE7DF] hover:border-[#9A7445]/80 hover:shadow-xs'
                 }`}
               >
-                <div className="w-14 h-14 sm:w-[72px] sm:h-[72px] rounded-xl overflow-hidden bg-[#FAF9F7] border border-[#F0ECE4] p-1 shrink-0 flex items-center justify-center">
+                <div className="w-full aspect-[4/3] bg-[#FAF9F7] overflow-hidden border-b border-[#F0ECE4] relative">
                   <SafeImage
                     src={cat.image}
-                    alt={cat.label}
-                    objectPosition="50% 35%"
-                    className="w-full h-full object-contain rounded-lg transition-transform duration-300 group-hover:scale-105"
+                    alt={cat.name}
+                    objectPosition={getCategoryImagePosition(cat.image)}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 </div>
-                <span
-                  className={`text-xs font-medium whitespace-nowrap ${
-                    isSelected ? 'text-[#1C1917]' : 'text-[#5C564F] group-hover:text-[#1C1917]'
-                  }`}
-                >
-                  {cat.label}
-                </span>
+                <div className="w-full px-3 py-2.5 space-y-0.5 bg-white">
+                  <p className="text-xs sm:text-[13px] font-semibold text-[#1C1917] truncate">
+                    {cat.name}
+                  </p>
+                  <p className="text-[11px] text-[#6B655E] truncate">
+                    {cat.ctaLabel || 'Explore'}
+                  </p>
+                </div>
               </button>
             );
           })}

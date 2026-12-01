@@ -3,7 +3,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { hashPassword } from './authUtils.ts';
-import { PRODUCTS, HERO_EDITORIAL_IMAGE } from '../src/data/catalog.ts';
+import {
+  PRODUCTS,
+  HERO_EDITORIAL_IMAGE,
+  DEFAULT_STORE_CATEGORIES,
+  DEFAULT_CUSTOM_PAGES,
+} from '../src/data/catalog.ts';
 import {
   calculateOrderTotals,
   DEFAULT_STOREFRONT_SETTINGS,
@@ -12,6 +17,7 @@ import {
   getProductSaleInfo,
   normalizeOrderNote,
   normalizeStorefrontSettings,
+  slugifyText,
 } from '../src/lib/commerce.ts';
 import { convertUsdToCurrency, getCountryByCode, getCurrencyInfo } from '../src/lib/countries.ts';
 import type {
@@ -21,12 +27,14 @@ import type {
   AdminUserSummary,
   CartItem,
   CookieConsentState,
+  CustomPage,
   NotificationPrefs,
   OrderRecord,
   OutboxEmailRecord,
   PaymentMethod,
   PaymentTransactionRecord,
   Product,
+  StoreCategory,
   StorefrontSettings,
   UserProfile,
   WishlistItem,
@@ -264,6 +272,33 @@ db.exec(`
     updated_at TEXT NOT NULL,
     updated_by TEXT NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS store_categories (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    slug TEXT UNIQUE NOT NULL,
+    filter_key TEXT NOT NULL,
+    description TEXT NOT NULL,
+    cta_label TEXT NOT NULL DEFAULT 'Explore',
+    image TEXT NOT NULL,
+    show_on_home INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 10,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS custom_pages (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    slug TEXT UNIQUE NOT NULL,
+    subtitle TEXT NOT NULL DEFAULT '',
+    hero_image TEXT,
+    body TEXT NOT NULL,
+    cta_label TEXT,
+    cta_category TEXT,
+    show_in_nav INTEGER NOT NULL DEFAULT 1,
+    published INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL
+  );
 `);
 
 // Safe incremental migrations for pre-existing local DBs
@@ -413,6 +448,256 @@ function seedInitialProducts() {
 }
 
 seedInitialProducts();
+
+function seedCategoriesAndPages() {
+  const now = new Date().toISOString();
+  const catCount = (db.prepare('SELECT COUNT(*) as cnt FROM store_categories').get() as { cnt: number }).cnt;
+  if (catCount === 0) {
+    for (const cat of DEFAULT_STORE_CATEGORIES) {
+      db.prepare(
+        `INSERT OR IGNORE INTO store_categories (
+          id, name, slug, filter_key, description, cta_label, image, show_on_home, sort_order, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        cat.id,
+        cat.name,
+        cat.slug,
+        cat.filterKey,
+        cat.description,
+        cat.ctaLabel,
+        cat.image,
+        cat.showOnHome ? 1 : 0,
+        cat.sortOrder,
+        now
+      );
+    }
+  } else {
+    // Ensure new default store categories (like Abayas & Modest, Bridal & Festive, Jewelry, Fragrance) are added if absent
+    for (const cat of DEFAULT_STORE_CATEGORIES) {
+      const exists = db
+        .prepare('SELECT id FROM store_categories WHERE id = ? OR slug = ?')
+        .get(cat.id, cat.slug) as { id: string } | undefined;
+      if (!exists) {
+        db.prepare(
+          `INSERT OR IGNORE INTO store_categories (
+            id, name, slug, filter_key, description, cta_label, image, show_on_home, sort_order, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          cat.id,
+          cat.name,
+          cat.slug,
+          cat.filterKey,
+          cat.description,
+          cat.ctaLabel,
+          cat.image,
+          cat.showOnHome ? 1 : 0,
+          cat.sortOrder,
+          now
+        );
+      }
+    }
+  }
+
+  const pageCount = (db.prepare('SELECT COUNT(*) as cnt FROM custom_pages').get() as { cnt: number }).cnt;
+  if (pageCount === 0) {
+    for (const pg of DEFAULT_CUSTOM_PAGES) {
+      db.prepare(
+        `INSERT OR IGNORE INTO custom_pages (
+          id, title, slug, subtitle, hero_image, body, cta_label, cta_category, show_in_nav, published, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        pg.id,
+        pg.title,
+        pg.slug,
+        pg.subtitle,
+        pg.heroImage ?? null,
+        pg.body,
+        pg.ctaLabel ?? null,
+        pg.ctaCategory ?? null,
+        pg.showInNav ? 1 : 0,
+        pg.published ? 1 : 0,
+        pg.updatedAt || now
+      );
+    }
+  }
+}
+
+seedCategoriesAndPages();
+
+function mapCategoryRow(row: Record<string, unknown>): StoreCategory {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    slug: String(row.slug),
+    filterKey: String(row.filter_key),
+    description: String(row.description || ''),
+    ctaLabel: String(row.cta_label || 'Explore'),
+    image: String(row.image || HERO_EDITORIAL_IMAGE),
+    showOnHome: Boolean(row.show_on_home),
+    sortOrder: Number(row.sort_order ?? 10),
+    createdAt: row.created_at ? String(row.created_at) : undefined,
+  };
+}
+
+export function getAllCategories(): StoreCategory[] {
+  const rows = db
+    .prepare('SELECT * FROM store_categories ORDER BY sort_order ASC, created_at ASC')
+    .all() as Array<Record<string, unknown>>;
+  return rows.map(mapCategoryRow);
+}
+
+export function getStoreCategoryById(id: string): StoreCategory | undefined {
+  const row = db
+    .prepare('SELECT * FROM store_categories WHERE id = ?')
+    .get(id) as Record<string, unknown> | undefined;
+  return row ? mapCategoryRow(row) : undefined;
+}
+
+export function upsertStoreCategory(cat: StoreCategory): StoreCategory {
+  const existing = getStoreCategoryById(cat.id);
+  const now = new Date().toISOString();
+  const baseSlug = slugifyText(cat.slug || cat.name) || `cat-${crypto.randomUUID().slice(0, 6)}`;
+
+  let uniqueSlug = baseSlug;
+  const slugConflict = db
+    .prepare('SELECT id FROM store_categories WHERE slug = ? AND id != ?')
+    .get(uniqueSlug, cat.id) as { id: string } | undefined;
+  if (slugConflict) {
+    uniqueSlug = `${baseSlug}-${crypto.randomUUID().slice(0, 4)}`;
+  }
+
+  if (existing) {
+    db.prepare(
+      `UPDATE store_categories
+       SET name = ?, slug = ?, filter_key = ?, description = ?, cta_label = ?, image = ?, show_on_home = ?, sort_order = ?
+       WHERE id = ?`
+    ).run(
+      cat.name,
+      uniqueSlug,
+      cat.filterKey || cat.name,
+      cat.description,
+      cat.ctaLabel || 'Explore',
+      cat.image,
+      cat.showOnHome ? 1 : 0,
+      Number.isFinite(cat.sortOrder) ? cat.sortOrder : 10,
+      cat.id
+    );
+  } else {
+    db.prepare(
+      `INSERT INTO store_categories (
+        id, name, slug, filter_key, description, cta_label, image, show_on_home, sort_order, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      cat.id,
+      cat.name,
+      uniqueSlug,
+      cat.filterKey || cat.name,
+      cat.description,
+      cat.ctaLabel || 'Explore',
+      cat.image,
+      cat.showOnHome ? 1 : 0,
+      Number.isFinite(cat.sortOrder) ? cat.sortOrder : 10,
+      now
+    );
+  }
+  return getStoreCategoryById(cat.id)!;
+}
+
+export function deleteStoreCategory(id: string): boolean {
+  const info = db.prepare('DELETE FROM store_categories WHERE id = ?').run(id);
+  return info.changes > 0;
+}
+
+function mapCustomPageRow(row: Record<string, unknown>): CustomPage {
+  return {
+    id: String(row.id),
+    title: String(row.title),
+    slug: String(row.slug),
+    subtitle: String(row.subtitle || ''),
+    heroImage: row.hero_image ? String(row.hero_image) : null,
+    body: String(row.body || ''),
+    ctaLabel: row.cta_label ? String(row.cta_label) : null,
+    ctaCategory: row.cta_category ? String(row.cta_category) : null,
+    showInNav: Boolean(row.show_in_nav),
+    published: Boolean(row.published),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function getAllCustomPages(onlyPublished = false): CustomPage[] {
+  const rows = (onlyPublished
+    ? db.prepare('SELECT * FROM custom_pages WHERE published = 1 ORDER BY updated_at DESC').all()
+    : db.prepare('SELECT * FROM custom_pages ORDER BY updated_at DESC').all()) as Array<
+    Record<string, unknown>
+  >;
+  return rows.map(mapCustomPageRow);
+}
+
+export function getCustomPageById(id: string): CustomPage | undefined {
+  const row = db
+    .prepare('SELECT * FROM custom_pages WHERE id = ?')
+    .get(id) as Record<string, unknown> | undefined;
+  return row ? mapCustomPageRow(row) : undefined;
+}
+
+export function upsertCustomPage(page: CustomPage): CustomPage {
+  const existing = getCustomPageById(page.id);
+  const now = new Date().toISOString();
+  const baseSlug = slugifyText(page.slug || page.title) || `page-${crypto.randomUUID().slice(0, 6)}`;
+
+  let uniqueSlug = baseSlug;
+  const slugConflict = db
+    .prepare('SELECT id FROM custom_pages WHERE slug = ? AND id != ?')
+    .get(uniqueSlug, page.id) as { id: string } | undefined;
+  if (slugConflict) {
+    uniqueSlug = `${baseSlug}-${crypto.randomUUID().slice(0, 4)}`;
+  }
+
+  if (existing) {
+    db.prepare(
+      `UPDATE custom_pages
+       SET title = ?, slug = ?, subtitle = ?, hero_image = ?, body = ?, cta_label = ?, cta_category = ?,
+           show_in_nav = ?, published = ?, updated_at = ?
+       WHERE id = ?`
+    ).run(
+      page.title,
+      uniqueSlug,
+      page.subtitle,
+      page.heroImage ?? null,
+      page.body,
+      page.ctaLabel ?? null,
+      page.ctaCategory ?? null,
+      page.showInNav ? 1 : 0,
+      page.published ? 1 : 0,
+      now,
+      page.id
+    );
+  } else {
+    db.prepare(
+      `INSERT INTO custom_pages (
+        id, title, slug, subtitle, hero_image, body, cta_label, cta_category, show_in_nav, published, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      page.id,
+      page.title,
+      uniqueSlug,
+      page.subtitle,
+      page.heroImage ?? null,
+      page.body,
+      page.ctaLabel ?? null,
+      page.ctaCategory ?? null,
+      page.showInNav ? 1 : 0,
+      page.published ? 1 : 0,
+      now
+    );
+  }
+  return getCustomPageById(page.id)!;
+}
+
+export function deleteCustomPage(id: string): boolean {
+  const info = db.prepare('DELETE FROM custom_pages WHERE id = ?').run(id);
+  return info.changes > 0;
+}
 
 function mapProductRow(row: Record<string, unknown>): Product {
   return {
@@ -1403,6 +1688,8 @@ export function getAdminDashboardSnapshot(systemStatus: AdminDashboardSnapshot['
     outbox,
     events,
     storeSettings: getStorefrontSettings(),
+    categories: getAllCategories(),
+    pages: getAllCustomPages(false),
     systemStatus,
   };
 }

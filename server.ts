@@ -10,11 +10,17 @@ import {
   createUserAccount,
   db,
   deleteCatalogProduct,
+  deleteCustomPage,
+  deleteStoreCategory,
   DEMO_USER_EMAIL,
   DEMO_USER_ID,
   getAdminDashboardSnapshot,
+  getAllCategories,
+  getAllCustomPages,
   getAllProducts,
   getCatalogProductById,
+  getCustomPageById,
+  getStoreCategoryById,
   getStorefrontSettings,
   getUserAddresses,
   getUserById,
@@ -30,6 +36,8 @@ import {
   saveCookieConsent,
   updateStorefrontSettings,
   upsertCatalogProduct,
+  upsertCustomPage,
+  upsertStoreCategory,
 } from './server/db.ts';
 import {
   createSessionToken,
@@ -41,7 +49,7 @@ import {
   verifySessionToken,
 } from './server/authUtils.ts';
 import { HERO_EDITORIAL_IMAGE } from './src/data/catalog.ts';
-import { getOrderStatusLabel, normalizeOrderNote } from './src/lib/commerce.ts';
+import { getOrderStatusLabel, normalizeOrderNote, slugifyText } from './src/lib/commerce.ts';
 import {
   CURRENCIES,
   COUNTRY_LIST,
@@ -50,7 +58,7 @@ import {
   getCountryByCode,
   getCurrencyInfo,
 } from './src/lib/countries.ts';
-import type { Product, UserProfile } from './src/types.ts';
+import type { CustomPage, Product, StoreCategory, UserProfile } from './src/types.ts';
 
 const SESSION_COOKIE_NAME = 'akcodes_session';
 const CONSENT_COOKIE_NAME = 'akcodes_cookie_consent';
@@ -567,6 +575,15 @@ async function startServer() {
     res.json({ settings: getStorefrontSettings() });
   });
 
+  // Public categories & published custom pages
+  app.get('/api/categories', (_req, res) => {
+    res.json({ categories: getAllCategories() });
+  });
+
+  app.get('/api/pages', (_req, res) => {
+    res.json({ pages: getAllCustomPages(true) });
+  });
+
   // Public catalog
   app.get('/api/products', (_req, res) => {
     res.json({ products: getAllProducts() });
@@ -575,11 +592,8 @@ async function startServer() {
   // Create product (authenticated)
   app.post('/api/products', requireAuth, (req: AuthenticatedRequest, res) => {
     const title = String(req.body?.title || '').trim();
-    const categoryRaw = String(req.body?.category || 'Women').trim();
-    const validCategories: Product['category'][] = ['Women', 'Men', 'Clothing', 'Shoes', 'Bags', 'Accessories'];
-    const category = validCategories.includes(categoryRaw as Product['category'])
-      ? (categoryRaw as Product['category'])
-      : 'Women';
+    const categoryRaw = String(req.body?.category || 'Women').trim().slice(0, 40);
+    const category = categoryRaw.length >= 2 ? categoryRaw : 'Women';
     const subCategory = String(req.body?.subCategory || category).trim() || category;
     const price = Number(req.body?.price);
     const description = String(req.body?.description || '').trim();
@@ -686,11 +700,8 @@ async function startServer() {
       return;
     }
 
-    const validCategories: Product['category'][] = ['Women', 'Men', 'Clothing', 'Shoes', 'Bags', 'Accessories'];
-    const categoryRaw = req.body?.category ? String(req.body.category).trim() : existing.category;
-    const category = validCategories.includes(categoryRaw as Product['category'])
-      ? (categoryRaw as Product['category'])
-      : existing.category;
+    const categoryRaw = req.body?.category ? String(req.body.category).trim().slice(0, 40) : existing.category;
+    const category = categoryRaw.length >= 2 ? categoryRaw : existing.category;
 
     const rawOriginalPrice =
       req.body?.originalPrice !== undefined
@@ -1804,6 +1815,181 @@ async function startServer() {
     );
     res.json({
       settings: nextSettings,
+      snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
+    });
+  });
+
+  // Admin Store Categories Management
+  app.post('/api/admin/categories', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const name = String(req.body?.name || '').trim().slice(0, 48);
+    if (name.length < 2) {
+      res.status(400).json({ error: 'Category name must be at least 2 characters.' });
+      return;
+    }
+    const image = String(req.body?.image || HERO_EDITORIAL_IMAGE).trim() || HERO_EDITORIAL_IMAGE;
+    if (!isSafeImageReference(image)) {
+      res.status(400).json({ error: 'Invalid category image reference.' });
+      return;
+    }
+    const filterKey = String(req.body?.filterKey || name).trim().slice(0, 48) || name;
+    const slug = slugifyText(String(req.body?.slug || name)) || `cat-${crypto.randomUUID().slice(0, 6)}`;
+    const newCategory: StoreCategory = {
+      id: `cat_${crypto.randomUUID().slice(0, 8)}`,
+      name,
+      slug,
+      filterKey,
+      description: String(req.body?.description || 'Curated collection curated for seasonal wardrobes.').trim().slice(0, 220),
+      ctaLabel: String(req.body?.ctaLabel || `Shop ${name}`).trim().slice(0, 32) || 'Shop Now',
+      image,
+      showOnHome: req.body?.showOnHome !== undefined ? Boolean(req.body.showOnHome) : true,
+      sortOrder: Number.isFinite(Number(req.body?.sortOrder)) ? Math.max(1, Math.min(999, Math.round(Number(req.body.sortOrder)))) : 20,
+    };
+    const saved = upsertStoreCategory(newCategory);
+    broadcastAdminUpdate('category.created', `Created category "${saved.name}"`, req.currentUser!.email);
+    res.status(201).json({
+      category: saved,
+      categories: getAllCategories(),
+      snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
+    });
+  });
+
+  app.patch('/api/admin/categories/:id', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const existing = getStoreCategoryById(req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'Category not found.' });
+      return;
+    }
+    const name = req.body?.name !== undefined ? String(req.body.name).trim().slice(0, 48) : existing.name;
+    if (name.length < 2) {
+      res.status(400).json({ error: 'Category name must be at least 2 characters.' });
+      return;
+    }
+    const image = req.body?.image !== undefined ? String(req.body.image).trim() || existing.image : existing.image;
+    if (!isSafeImageReference(image)) {
+      res.status(400).json({ error: 'Invalid category image reference.' });
+      return;
+    }
+    const updated: StoreCategory = {
+      ...existing,
+      name,
+      slug: req.body?.slug ? slugifyText(String(req.body.slug)) || existing.slug : existing.slug,
+      filterKey: req.body?.filterKey !== undefined ? String(req.body.filterKey).trim().slice(0, 48) || name : existing.filterKey,
+      description: req.body?.description !== undefined ? String(req.body.description).trim().slice(0, 220) : existing.description,
+      ctaLabel: req.body?.ctaLabel !== undefined ? String(req.body.ctaLabel).trim().slice(0, 32) || 'Explore' : existing.ctaLabel,
+      image,
+      showOnHome: req.body?.showOnHome !== undefined ? Boolean(req.body.showOnHome) : existing.showOnHome,
+      sortOrder:
+        req.body?.sortOrder !== undefined && Number.isFinite(Number(req.body.sortOrder))
+          ? Math.max(1, Math.min(999, Math.round(Number(req.body.sortOrder))))
+          : existing.sortOrder,
+    };
+    const saved = upsertStoreCategory(updated);
+    broadcastAdminUpdate('category.updated', `Updated category "${saved.name}"`, req.currentUser!.email);
+    res.json({
+      category: saved,
+      categories: getAllCategories(),
+      snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
+    });
+  });
+
+  app.delete('/api/admin/categories/:id', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const existing = getStoreCategoryById(req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'Category not found.' });
+      return;
+    }
+    deleteStoreCategory(existing.id);
+    broadcastAdminUpdate('category.deleted', `Removed category "${existing.name}"`, req.currentUser!.email);
+    res.json({
+      categories: getAllCategories(),
+      snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
+    });
+  });
+
+  // Admin Custom Pages Builder
+  app.post('/api/admin/pages', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const title = String(req.body?.title || '').trim().slice(0, 90);
+    if (title.length < 2) {
+      res.status(400).json({ error: 'Page title must be at least 2 characters.' });
+      return;
+    }
+    const heroImageRaw = req.body?.heroImage ? String(req.body.heroImage).trim() : '';
+    if (heroImageRaw && !isSafeImageReference(heroImageRaw)) {
+      res.status(400).json({ error: 'Invalid page hero image reference.' });
+      return;
+    }
+    const slug = slugifyText(String(req.body?.slug || title)) || `page-${crypto.randomUUID().slice(0, 6)}`;
+    const newPage: CustomPage = {
+      id: `page_${crypto.randomUUID().slice(0, 8)}`,
+      title,
+      slug,
+      subtitle: String(req.body?.subtitle || '').trim().slice(0, 220),
+      heroImage: heroImageRaw || HERO_EDITORIAL_IMAGE,
+      body: String(req.body?.body || 'Curated editorial content from Sundas Collection .com.').trim().slice(0, 5000),
+      ctaLabel: req.body?.ctaLabel ? String(req.body.ctaLabel).trim().slice(0, 48) : null,
+      ctaCategory: req.body?.ctaCategory ? String(req.body.ctaCategory).trim().slice(0, 48) : null,
+      showInNav: req.body?.showInNav !== undefined ? Boolean(req.body.showInNav) : true,
+      published: req.body?.published !== undefined ? Boolean(req.body.published) : true,
+      updatedAt: new Date().toISOString(),
+    };
+    const saved = upsertCustomPage(newPage);
+    broadcastAdminUpdate('page.created', `Published custom page "${saved.title}" (/${saved.slug})`, req.currentUser!.email);
+    res.status(201).json({
+      page: saved,
+      pages: getAllCustomPages(true),
+      snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
+    });
+  });
+
+  app.patch('/api/admin/pages/:id', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const existing = getCustomPageById(req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'Custom page not found.' });
+      return;
+    }
+    const title = req.body?.title !== undefined ? String(req.body.title).trim().slice(0, 90) : existing.title;
+    if (title.length < 2) {
+      res.status(400).json({ error: 'Page title must be at least 2 characters.' });
+      return;
+    }
+    const heroImage =
+      req.body?.heroImage !== undefined ? String(req.body.heroImage || '').trim() || null : existing.heroImage;
+    if (heroImage && !isSafeImageReference(heroImage)) {
+      res.status(400).json({ error: 'Invalid page hero image reference.' });
+      return;
+    }
+    const updated: CustomPage = {
+      ...existing,
+      title,
+      slug: req.body?.slug !== undefined ? slugifyText(String(req.body.slug)) || existing.slug : existing.slug,
+      subtitle: req.body?.subtitle !== undefined ? String(req.body.subtitle).trim().slice(0, 220) : existing.subtitle,
+      heroImage,
+      body: req.body?.body !== undefined ? String(req.body.body).trim().slice(0, 5000) : existing.body,
+      ctaLabel: req.body?.ctaLabel !== undefined ? String(req.body.ctaLabel || '').trim().slice(0, 48) || null : existing.ctaLabel,
+      ctaCategory: req.body?.ctaCategory !== undefined ? String(req.body.ctaCategory || '').trim().slice(0, 48) || null : existing.ctaCategory,
+      showInNav: req.body?.showInNav !== undefined ? Boolean(req.body.showInNav) : existing.showInNav,
+      published: req.body?.published !== undefined ? Boolean(req.body.published) : existing.published,
+      updatedAt: new Date().toISOString(),
+    };
+    const saved = upsertCustomPage(updated);
+    broadcastAdminUpdate('page.updated', `Updated custom page "${saved.title}"`, req.currentUser!.email);
+    res.json({
+      page: saved,
+      pages: getAllCustomPages(true),
+      snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
+    });
+  });
+
+  app.delete('/api/admin/pages/:id', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const existing = getCustomPageById(req.params.id);
+    if (!existing) {
+      res.status(404).json({ error: 'Custom page not found.' });
+      return;
+    }
+    deleteCustomPage(existing.id);
+    broadcastAdminUpdate('page.deleted', `Deleted custom page "${existing.title}"`, req.currentUser!.email);
+    res.json({
+      pages: getAllCustomPages(true),
       snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
     });
   });

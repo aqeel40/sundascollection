@@ -3,6 +3,7 @@ import {
   Activity,
   ChevronRight,
   Cookie,
+  FileText,
   Globe,
   Heart,
   Home,
@@ -16,14 +17,18 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
+import { DEFAULT_STORE_CATEGORIES } from '../data/catalog';
 import { getCountryByCode } from '../lib/countries';
-import type { ScreenId, UserProfile } from '../types';
+import type { CustomPage, ScreenId, StoreCategory, UserProfile } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { SafeImage } from './SafeImage';
 
 interface MobileMenuDrawerProps {
   open: boolean;
   activeScreen: ScreenId;
+  activeCustomPageSlug?: string | null;
+  categories?: StoreCategory[];
+  customPages?: CustomPage[];
   cartCount: number;
   wishlistCount: number;
   user: UserProfile | null;
@@ -31,24 +36,19 @@ interface MobileMenuDrawerProps {
   currencyCode: string;
   onClose: () => void;
   onNavigate: (screen: ScreenId, categoryFilter?: string) => void;
+  onSelectCustomPage?: (slug: string) => void;
   onOpenRegionModal: () => void;
   onOpenCookieSettings: () => void;
   onOpenMobileGuide: () => void;
   onLogout: () => Promise<void>;
 }
 
-const APP_CATEGORIES = [
-  { label: 'Women', filter: 'Women' },
-  { label: 'Men', filter: 'Men' },
-  { label: 'New In', filter: 'New In' },
-  { label: 'Shoes', filter: 'Shoes' },
-  { label: 'Bags', filter: 'Bags' },
-  { label: 'Accessories', filter: 'Accessories' },
-];
-
 export function MobileMenuDrawer({
   open,
   activeScreen,
+  activeCustomPageSlug,
+  categories = DEFAULT_STORE_CATEGORIES,
+  customPages = [],
   cartCount,
   wishlistCount,
   user,
@@ -56,6 +56,7 @@ export function MobileMenuDrawer({
   currencyCode,
   onClose,
   onNavigate,
+  onSelectCustomPage,
   onOpenRegionModal,
   onOpenCookieSettings,
   onOpenMobileGuide,
@@ -203,22 +204,59 @@ export function MobileMenuDrawer({
           {/* Quick Shop Departments */}
           <section className="space-y-2.5">
             <p className="px-1 text-[11px] font-semibold tracking-[0.2em] text-[#9A7445] uppercase">
-              SHOP DEPARTMENTS
+              SHOP DEPARTMENTS ({categories.length})
             </p>
             <div className="grid grid-cols-2 gap-2">
-              {APP_CATEGORIES.map((cat) => (
+              {categories.map((cat) => (
                 <button
-                  key={cat.label}
+                  key={cat.id}
                   type="button"
-                  onClick={() => navigateAndClose('discover', cat.filter)}
-                  className="min-h-[44px] px-3.5 rounded-xl bg-white border border-[#ECE7DF] hover:border-[#9A7445] flex items-center justify-between text-xs font-medium text-[#1C1917] cursor-pointer"
+                  onClick={() => navigateAndClose('discover', cat.filterKey || cat.name)}
+                  className="min-h-[44px] px-3 rounded-xl bg-white border border-[#ECE7DF] hover:border-[#9A7445] flex items-center justify-between gap-1 text-xs font-medium text-[#1C1917] cursor-pointer text-left"
                 >
-                  <span>{cat.label}</span>
-                  <ChevronRight className="w-3.5 h-3.5 text-[#9A7445]" />
+                  <span className="truncate">{cat.name}</span>
+                  <ChevronRight className="w-3.5 h-3.5 text-[#9A7445] shrink-0" />
                 </button>
               ))}
             </div>
           </section>
+
+          {/* Storefront Custom Pages */}
+          {onSelectCustomPage && customPages.filter((p) => p.published).length > 0 && (
+            <section className="space-y-2">
+              <p className="px-1 text-[11px] font-semibold tracking-[0.2em] text-[#9A7445] uppercase">
+                ATELIER PAGES
+              </p>
+              <div className="bg-white rounded-2xl border border-[#ECE7DF] divide-y divide-[#F2EDE5] overflow-hidden">
+                {customPages
+                  .filter((p) => p.published)
+                  .map((pg) => {
+                    const isCurrent = activeScreen === 'page' && activeCustomPageSlug === pg.slug;
+                    return (
+                      <button
+                        key={pg.id}
+                        type="button"
+                        onClick={() => {
+                          onClose();
+                          onSelectCustomPage(pg.slug);
+                        }}
+                        className={`w-full min-h-[46px] px-4 py-2 flex items-center justify-between gap-3 text-left cursor-pointer ${
+                          isCurrent ? 'bg-[#FAF5EE]' : 'hover:bg-[#FAF9F7]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <FileText className="w-4 h-4 text-[#9A7445] shrink-0" />
+                          <span className="text-xs font-medium text-[#1C1917] truncate">
+                            {pg.title}
+                          </span>
+                        </div>
+                        <ChevronRight className="w-4 h-4 text-[#9C948A] shrink-0" />
+                      </button>
+                    );
+                  })}
+              </div>
+            </section>
+          )}
 
           {/* App Destinations */}
           <section className="space-y-2">

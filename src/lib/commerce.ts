@@ -337,19 +337,54 @@ export function calculateOrderTotals(params: {
   };
 }
 
+export function slugifyText(raw: string): string {
+  return raw
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 64);
+}
+
+export function getCategoryImagePosition(imageUrl?: string | null): string {
+  const lower = (imageUrl || '').toLowerCase();
+  if (
+    lower.includes('menswear') ||
+    lower.includes('blazer') ||
+    lower.includes('knitwear') ||
+    lower.includes('knit_dress')
+  ) {
+    return '50% 4%';
+  }
+  if (
+    lower.includes('silk_dress') ||
+    lower.includes('cashmere_trench') ||
+    lower.includes('abaya_kaftan') ||
+    lower.includes('bridal_festive')
+  ) {
+    return '50% 25%';
+  }
+  return '50% 50%';
+}
+
 export function filterProducts(
   products: Product[],
   options: { category?: string; query?: string }
 ): Product[] {
   const category = (options.category || 'All').trim();
+  const catLower = category.toLowerCase();
   const query = (options.query || '').trim().toLowerCase();
 
   return products.filter((product) => {
+    const prodCat = product.category.toLowerCase();
+    const prodSub = product.subCategory.toLowerCase();
     const matchesCategory =
-      category === 'All' ||
-      product.category === category ||
-      product.subCategory === category ||
-      (category === 'New In' && Boolean(product.isNewIn));
+      catLower === 'all' ||
+      prodCat === catLower ||
+      prodSub === catLower ||
+      (catLower === 'new in' && Boolean(product.isNewIn)) ||
+      (catLower === 'clothing' &&
+        (prodCat === 'women' || prodCat === 'men' || prodCat === 'abayas & modest' || prodCat === 'bridal & festive'));
 
     if (!matchesCategory) {
       return false;
@@ -361,8 +396,8 @@ export function filterProducts(
 
     return (
       product.title.toLowerCase().includes(query) ||
-      product.category.toLowerCase().includes(query) ||
-      product.subCategory.toLowerCase().includes(query) ||
+      prodCat.includes(query) ||
+      prodSub.includes(query) ||
       product.description.toLowerCase().includes(query) ||
       product.colors.some((c) => c.name.toLowerCase().includes(query))
     );
