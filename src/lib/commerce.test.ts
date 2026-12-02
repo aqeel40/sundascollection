@@ -186,10 +186,43 @@ test('filterProducts filters by category and search query across extended store 
   assert.equal(fragrance.length, 1);
   assert.equal(fragrance[0].id, 'amber-oud-parfum-set');
 
+  const electronics = filterProducts(PRODUCTS, { category: 'Electronics' });
+  assert.equal(electronics.length, 2);
+  assert.ok(electronics.some((p) => p.id === 'atelier-anc-headphones'));
+  assert.ok(electronics.some((p) => p.id === 'amoled-atelier-smartwatch'));
+
   assert.equal(slugifyText('  Eid Festive Edit 2026! '), 'eid-festive-edit-2026');
   assert.equal(getCategoryImagePosition('/src/assets/images/hd_menswear_studio_1796034330391.jpg'), '50% 4%');
   assert.equal(getCategoryImagePosition('/src/assets/images/abaya_kaftan_studio_1796120691828.jpg'), '50% 25%');
   assert.equal(getCategoryImagePosition('/src/assets/images/jewelry_studio_1796120691428.jpg'), '50% 50%');
+});
+
+test('normalizeStorefrontSettings normalizes heroSlides, homeSections, and aiConfig cleanly', () => {
+  const settings = normalizeStorefrontSettings({
+    homeSections: [
+      { id: 'categories', label: 'Circular Categories', visible: true },
+      { id: 'hero', label: 'Hero', visible: false },
+    ],
+    aiConfig: {
+      activeTextModel: 'gemini-3.1-flash-lite',
+      activeImageModel: 'gemini-nano-banana-2.1',
+      activeSpeechModel: 'gemini-3.8-flash-lite-tts',
+      activeEmbeddingModel: 'gemini-embedding-2',
+      systemPrompt: 'Luxury concierge voice.',
+      enableProductCopywriter: true,
+      enablePageStoryGenerator: false,
+      enableCategoryCopyGenerator: true,
+    },
+  });
+
+  assert.equal(settings.heroSlides.length, 5);
+  assert.equal(settings.homeSections[0].id, 'categories');
+  assert.equal(settings.homeSections[1].id, 'hero');
+  assert.equal(settings.homeSections[1].visible, false);
+  assert.equal(settings.homeSections.length, 5);
+  assert.equal(settings.aiConfig.activeTextModel, 'gemini-3.1-flash-lite');
+  assert.equal(settings.aiConfig.activeImageModel, 'gemini-nano-banana-2.1');
+  assert.equal(settings.aiConfig.enablePageStoryGenerator, false);
 });
 
 test('getOrderStatusLabel clamps step bounds safely', () => {

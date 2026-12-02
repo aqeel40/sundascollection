@@ -867,6 +867,7 @@ export default function App() {
           <HomeView
             products={products}
             categories={categories}
+            storeSettings={storeSettings}
             wishlistIds={wishlistIds}
             currencyCode={currencyCode}
             globalDiscountPct={storeSettings.globalDiscountPct}

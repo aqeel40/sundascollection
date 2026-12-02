@@ -16,6 +16,10 @@ export const ABAYA_KAFTAN_IMAGE = '/src/assets/images/abaya_kaftan_studio_179612
 export const BRIDAL_FESTIVE_IMAGE = '/src/assets/images/bridal_festive_studio_1796120691533.jpg';
 export const JEWELRY_STUDIO_IMAGE = '/src/assets/images/jewelry_studio_1796120691428.jpg';
 export const FRAGRANCE_BEAUTY_IMAGE = '/src/assets/images/fragrance_beauty_studio_1796120691253.jpg';
+export const HERO_BRIDAL_COUTURE_IMAGE = '/src/assets/images/hero_bridal_couture_1796183879518.jpg';
+export const HERO_LUXURY_ABAYA_IMAGE = '/src/assets/images/hero_luxury_abaya_1796183879360.jpg';
+export const ELECTRONICS_HEADPHONES_IMAGE = '/src/assets/images/electronics_headphones_studio_1796184961839.jpg';
+export const ELECTRONICS_SMARTWATCH_IMAGE = '/src/assets/images/electronics_smartwatch_studio_1796184962569.jpg';
 
 export const LEGACY_BLAZER_IMAGE = '/src/assets/images/hero_editorial_blazer_1796024723748.jpg';
 export const LEGACY_HANDBAG_IMAGE = '/src/assets/images/product_signature_handbag_1796024724604.jpg';
@@ -597,6 +601,76 @@ export const PRODUCTS: Product[] = [
       { url: EVENING_CLUTCH_IMAGE, objectPosition: '50% 50%', label: 'Velvet Gift Box — Evening Presentation', colorName: 'Velvet Gift Box' },
     ],
   },
+  {
+    id: 'atelier-anc-headphones',
+    title: 'Atelier ANC Wireless Headphones',
+    category: 'Electronics',
+    subCategory: 'Audio & Acoustics',
+    price: 249,
+    originalPrice: 299,
+    offerBadge: '17% OFF',
+    rating: 4.9,
+    reviewsCount: 86,
+    badge: 'New',
+    isFeatured: true,
+    isTrending: true,
+    isNewIn: true,
+    description:
+      'Spatial active noise-canceling wireless headphones machined from brushed champagne aluminum with memory-foam lambskin cushions and 48-hour battery endurance.',
+    details: [
+      '40mm custom beryllium-coated acoustic drivers with Hi-Res LDAC & AAC',
+      'Adaptive hybrid Active Noise Cancellation + Transparency mode',
+      '48 hours playback (10-minute USB-C fast charge = 5 hours listening)',
+      'Includes structured linen travel case & braided USB-C audio cable',
+    ],
+    deliveryInfo: 'Insured priority courier delivery with 2-year international hardware warranty.',
+    colors: [
+      { name: 'Champagne Gold', hex: '#C7AF8B', image: ELECTRONICS_HEADPHONES_IMAGE, galleryIndex: 0 },
+      { name: 'Obsidian Matte', hex: '#23201E', image: ELECTRONICS_SMARTWATCH_IMAGE, galleryIndex: 1 },
+      { name: 'Warm Sand', hex: '#D8CCBB', image: ACCESSORIES_IMAGE, galleryIndex: 2 },
+    ],
+    sizes: ['One Size'],
+    image: ELECTRONICS_HEADPHONES_IMAGE,
+    gallery: [
+      { url: ELECTRONICS_HEADPHONES_IMAGE, objectPosition: '50% 50%', label: 'Champagne Gold — Brushed Aluminum', colorName: 'Champagne Gold' },
+      { url: ELECTRONICS_SMARTWATCH_IMAGE, objectPosition: '50% 50%', label: 'Obsidian & Gold Pairing', colorName: 'Obsidian Matte' },
+      { url: ACCESSORIES_IMAGE, objectPosition: '50% 50%', label: 'Travel Capsule Finish', colorName: 'Warm Sand' },
+    ],
+  },
+  {
+    id: 'amoled-atelier-smartwatch',
+    title: 'AMOLED Atelier Smartwatch',
+    category: 'Electronics',
+    subCategory: 'Wearable Tech',
+    price: 289,
+    originalPrice: 340,
+    offerBadge: '15% OFF',
+    rating: 4.8,
+    reviewsCount: 64,
+    badge: 'Limited',
+    isNewIn: true,
+    description:
+      'Ultra-crisp sapphire AMOLED smartwatch with brushed gold stainless steel bezel, precision wellness telemetry, Bluetooth calls, and interchangeable Italian calfskin strap.',
+    details: [
+      '1.43-inch Always-On Sapphire AMOLED display (1000 nits brightness)',
+      '10-day battery life with magnetic fast wireless puck charger',
+      'Heart rate, SpO2, sleep staging & 5ATM water resistance',
+      'Quick-release 20mm Sand Calfskin strap included in gift box',
+    ],
+    deliveryInfo: 'Complimentary insured courier delivery with 2-year hardware coverage.',
+    colors: [
+      { name: 'Sand Calfskin', hex: '#CFC1AA', image: ELECTRONICS_SMARTWATCH_IMAGE, galleryIndex: 0 },
+      { name: 'Champagne Case', hex: '#C7A97E', image: ACCESSORIES_IMAGE, galleryIndex: 1 },
+      { name: 'Acoustic Bundle', hex: '#2B2724', image: ELECTRONICS_HEADPHONES_IMAGE, galleryIndex: 2 },
+    ],
+    sizes: ['40mm', '44mm'],
+    image: ELECTRONICS_SMARTWATCH_IMAGE,
+    gallery: [
+      { url: ELECTRONICS_SMARTWATCH_IMAGE, objectPosition: '50% 50%', label: 'Sand Calfskin — 44mm Gold Bezel', colorName: 'Sand Calfskin' },
+      { url: ACCESSORIES_IMAGE, objectPosition: '50% 50%', label: 'Champagne Case — Classic Profile', colorName: 'Champagne Case' },
+      { url: ELECTRONICS_HEADPHONES_IMAGE, objectPosition: '50% 50%', label: 'Matched Studio Acoustics', colorName: 'Acoustic Bundle' },
+    ],
+  },
 ];
 
 export const DEFAULT_STORE_CATEGORIES: StoreCategory[] = [
@@ -731,6 +805,17 @@ export const DEFAULT_STORE_CATEGORIES: StoreCategory[] = [
     image: ACCESSORIES_IMAGE,
     showOnHome: true,
     sortOrder: 12,
+  },
+  {
+    id: 'cat_electronics',
+    name: 'Electronics',
+    slug: 'electronics',
+    filterKey: 'Electronics',
+    description: 'Luxury wireless ANC headphones, sapphire AMOLED smartwatches & modern acoustic tech.',
+    ctaLabel: 'Shop Tech',
+    image: ELECTRONICS_HEADPHONES_IMAGE,
+    showOnHome: true,
+    sortOrder: 13,
   },
 ];
 

@@ -15,9 +15,13 @@ import {
   ACCESSORIES_IMAGE,
   BRIDAL_FESTIVE_IMAGE,
   DEFAULT_STORE_CATEGORIES,
+  ELECTRONICS_HEADPHONES_IMAGE,
+  ELECTRONICS_SMARTWATCH_IMAGE,
   FRAGRANCE_BEAUTY_IMAGE,
   HANDBAG_IMAGE,
+  HERO_BRIDAL_COUTURE_IMAGE,
   HERO_EDITORIAL_IMAGE,
+  HERO_LUXURY_ABAYA_IMAGE,
   JEWELRY_STUDIO_IMAGE,
   KNIT_LOOK_IMAGE,
   MENSWEAR_IMAGE,
@@ -81,6 +85,10 @@ const PRESET_IMAGES = [
   { label: 'Bridal & Festive', url: BRIDAL_FESTIVE_IMAGE },
   { label: 'Jewelry Suite', url: JEWELRY_STUDIO_IMAGE },
   { label: 'Fragrance & Beauty', url: FRAGRANCE_BEAUTY_IMAGE },
+  { label: 'ANC Headphones', url: ELECTRONICS_HEADPHONES_IMAGE },
+  { label: 'AMOLED Smartwatch', url: ELECTRONICS_SMARTWATCH_IMAGE },
+  { label: 'Bridal Silk Campaign', url: HERO_BRIDAL_COUTURE_IMAGE },
+  { label: 'Modest Kaftan Edit', url: HERO_LUXURY_ABAYA_IMAGE },
 ];
 
 interface EditorFormState {

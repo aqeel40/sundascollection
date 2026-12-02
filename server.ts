@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { GoogleGenAI } from '@google/genai';
 import {
   cleanupExpiredOauthStates,
   createOrderFromServerCart,
@@ -33,6 +34,7 @@ import {
   logAdminEvent,
   OWNER_ADMIN_EMAILS,
   recordOutboxEmail,
+  reorderStoreCategories,
   saveCookieConsent,
   updateStorefrontSettings,
   upsertCatalogProduct,
@@ -417,12 +419,117 @@ function detectImageMagicBytes(buf: Buffer): 'png' | 'jpg' | 'webp' | null {
   return null;
 }
 
+function isGeminiConfigured(): boolean {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  return Boolean(key && key !== 'MY_GEMINI_API_KEY');
+}
+
 function getSystemStatusSnapshot() {
+  const appUrl = getAppBaseUrl();
+  const googleCb = getOAuthCallbackUrl('google');
+  const appleCb = getOAuthCallbackUrl('apple');
+  const geminiConfigured = isGeminiConfigured();
+  const adminPasscodeConfigured = Boolean(process.env.ADMIN_PASSCODE?.trim());
+  const stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY?.trim());
+  const googleOAuthConfigured = isGoogleOAuthConfigured();
+  const appleOAuthConfigured = isAppleOAuthConfigured();
+  const resendConfigured = isResendConfigured();
+  const smtpConfigured = isSmtpConfigured();
+
   return {
-    smtpConfigured: isSmtpConfigured(),
-    stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY?.trim()),
-    googleOAuthConfigured: isGoogleOAuthConfigured(),
-    appleOAuthConfigured: isAppleOAuthConfigured(),
+    smtpConfigured,
+    stripeConfigured,
+    googleOAuthConfigured,
+    appleOAuthConfigured,
+    geminiConfigured,
+    adminPasscodeConfigured,
+    appUrl,
+    callbackUrls: {
+      google: googleCb,
+      apple: appleCb,
+    },
+    envChecklist: [
+      {
+        key: 'GEMINI_API_KEY',
+        label: 'Google Gemini AI Models API Key',
+        category: 'AI' as const,
+        configured: geminiConfigured,
+        whereToSet: 'AI Studio → Settings > Secrets (or server .env)',
+        description: 'Powers all Gemini 4, 3.1 Flash Lite, Imagen / Nano Banana, TTS & Embedding models strictly from server.ts.',
+      },
+      {
+        key: 'GOOGLE_CLIENT_ID',
+        label: 'Google OAuth 2.0 Client ID',
+        category: 'OAuth & Auth' as const,
+        configured: Boolean(process.env.GOOGLE_CLIENT_ID?.trim()),
+        whereToSet: 'AI Studio → Settings > Secrets + Google Cloud Console',
+        description: `Authorize redirect URI: ${googleCb}`,
+      },
+      {
+        key: 'GOOGLE_CLIENT_SECRET',
+        label: 'Google OAuth 2.0 Client Secret',
+        category: 'OAuth & Auth' as const,
+        configured: Boolean(process.env.GOOGLE_CLIENT_SECRET?.trim()),
+        whereToSet: 'AI Studio → Settings > Secrets (never expose in frontend)',
+        description: 'Paired with GOOGLE_CLIENT_ID for PKCE server token exchange.',
+      },
+      {
+        key: 'APPLE_CLIENT_ID',
+        label: 'Apple Sign-In Service ID',
+        category: 'OAuth & Auth' as const,
+        configured: Boolean(process.env.APPLE_CLIENT_ID?.trim()),
+        whereToSet: 'AI Studio → Settings > Secrets + Apple Developer Portal',
+        description: `Authorize return URL: ${appleCb}`,
+      },
+      {
+        key: 'APPLE_CLIENT_SECRET',
+        label: 'Apple Sign-In Private Key / Client Secret',
+        category: 'OAuth & Auth' as const,
+        configured: Boolean(process.env.APPLE_CLIENT_SECRET?.trim()),
+        whereToSet: 'AI Studio → Settings > Secrets (server-only)',
+        description: 'Paired with APPLE_CLIENT_ID for Sign in with Apple verification.',
+      },
+      {
+        key: 'STRIPE_SECRET_KEY',
+        label: 'Stripe Live / Test Secret Key',
+        category: 'Payments' as const,
+        configured: stripeConfigured,
+        whereToSet: 'AI Studio → Settings > Secrets + Stripe Dashboard',
+        description: 'Upgrades checkout from Server Tokenized Ledger to live Stripe charges.',
+      },
+      {
+        key: 'RESEND_API_KEY',
+        label: 'Resend Transactional Email API Key',
+        category: 'Email' as const,
+        configured: resendConfigured,
+        whereToSet: 'AI Studio → Settings > Secrets + Resend.com',
+        description: 'Dispatches verification links, password resets, and order confirmation emails.',
+      },
+      {
+        key: 'SMTP_HOST',
+        label: 'Custom SMTP Host / Mail Server',
+        category: 'Email' as const,
+        configured: Boolean(process.env.SMTP_HOST?.trim()),
+        whereToSet: 'AI Studio → Settings > Secrets (SMTP_HOST, SMTP_FROM)',
+        description: 'Alternative mail relay when not using Resend API.',
+      },
+      {
+        key: 'ADMIN_PASSCODE',
+        label: 'Admin Role Claim Passcode',
+        category: 'Domain & Admin' as const,
+        configured: adminPasscodeConfigured,
+        whereToSet: 'AI Studio → Settings > Secrets (server-only)',
+        description: 'Lets authorized team members claim admin access from Account Profile.',
+      },
+      {
+        key: 'APP_URL',
+        label: 'Public Storefront Domain URL',
+        category: 'Domain & Admin' as const,
+        configured: Boolean(process.env.APP_URL?.trim() && process.env.APP_URL?.trim() !== 'MY_APP_URL'),
+        whereToSet: 'AI Studio → Settings > Secrets / Cloud Run Env',
+        description: `Current base URL: ${appUrl}`,
+      },
+    ],
   };
 }
 
@@ -1795,6 +1902,16 @@ async function startServer() {
   });
 
   app.patch('/api/admin/infrastructure', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const rawSlides = Array.isArray(req.body?.heroSlides) ? req.body.heroSlides : undefined;
+    if (rawSlides) {
+      for (const slide of rawSlides) {
+        if (slide && typeof slide.image === 'string' && !isSafeImageReference(slide.image)) {
+          res.status(400).json({ error: 'Invalid hero slide image URL detected.' });
+          return;
+        }
+      }
+    }
+
     const nextSettings = updateStorefrontSettings(
       {
         announcementBanner: req.body?.announcementBanner,
@@ -1805,18 +1922,126 @@ async function startServer() {
         orderGreetingTitle: req.body?.orderGreetingTitle,
         orderGreetingMessage: req.body?.orderGreetingMessage,
         maintenanceMode: req.body?.maintenanceMode,
+        heroSlides: rawSlides,
+        homeSections: Array.isArray(req.body?.homeSections) ? req.body.homeSections : undefined,
+        aiConfig: req.body?.aiConfig && typeof req.body.aiConfig === 'object' ? req.body.aiConfig : undefined,
       },
       req.currentUser!.email
     );
     broadcastAdminUpdate(
       'infrastructure.updated',
-      `Storefront controls updated (Sale: ${nextSettings.globalDiscountPct}%, Free Ship: $${nextSettings.freeShippingThresholdUsd})`,
+      `Storefront & builder updated (Sale: ${nextSettings.globalDiscountPct}%, ${nextSettings.heroSlides.length} hero slides, AI: ${nextSettings.aiConfig.activeTextModel})`,
       req.currentUser!.email
     );
     res.json({
       settings: nextSettings,
       snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
     });
+  });
+
+  // Server-Side Gemini AI Integration Route (Admin Workbench & Copy Assist)
+  app.post('/api/admin/ai/generate', requireAdmin, async (req: AuthenticatedRequest, res) => {
+    const apiKey = process.env.GEMINI_API_KEY?.trim();
+    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+      res.status(400).json({
+        error:
+          'GEMINI_API_KEY is not configured. Open AI Studio Settings > Secrets (or server .env) to add your Gemini API key.',
+      });
+      return;
+    }
+
+    const prompt = String(req.body?.prompt || '').trim();
+    if (!prompt || prompt.length < 3) {
+      res.status(400).json({ error: 'Please enter a prompt (at least 3 characters).' });
+      return;
+    }
+
+    const settings = getStorefrontSettings();
+    const requestedModel = String(req.body?.model || settings.aiConfig.activeTextModel || 'gemini-4-hydrogen').trim();
+    const systemInstruction = String(req.body?.systemInstruction || settings.aiConfig.systemPrompt || '').trim();
+
+    try {
+      const ai = new GoogleGenAI({
+        apiKey,
+        httpOptions: {
+          headers: {
+            'User-Agent': 'aistudio-build',
+          },
+        },
+      });
+
+      if (requestedModel === 'gemini-embedding-2') {
+        const embedRes = await ai.models.embedContent({
+          model: 'gemini-embedding-2',
+          contents: prompt,
+        });
+        const values = embedRes.embeddings?.[0]?.values || [];
+        res.json({
+          model: requestedModel,
+          kind: 'embedding',
+          dimensions: values.length,
+          text: `Generated ${values.length}-dimensional semantic vector. Sample: [${values
+            .slice(0, 6)
+            .map((v) => v.toFixed(4))
+            .join(', ')}, …]`,
+        });
+        return;
+      }
+
+      const response = await ai.models.generateContent({
+        model: requestedModel,
+        contents: prompt,
+        config: systemInstruction ? { systemInstruction } : undefined,
+      });
+
+      const parts = response.candidates?.[0]?.content?.parts || [];
+      const imagePart = parts.find(
+        (p) => p.inlineData && typeof p.inlineData.data === 'string' && p.inlineData.mimeType?.startsWith('image/')
+      );
+
+      if (imagePart?.inlineData?.data) {
+        res.json({
+          model: requestedModel,
+          kind: 'image',
+          imageDataUrl: `data:${imagePart.inlineData.mimeType || 'image/png'};base64,${imagePart.inlineData.data}`,
+          text: response.text || 'Generated image asset via server Gemini API.',
+        });
+        return;
+      }
+
+      const outputText = response.text?.trim();
+      if (!outputText) {
+        res.status(502).json({ error: `Model ${requestedModel} returned an empty response.` });
+        return;
+      }
+
+      broadcastAdminUpdate(
+        'ai.generated',
+        `Admin ran server AI generation with ${requestedModel}`,
+        req.currentUser!.email
+      );
+
+      res.json({
+        model: requestedModel,
+        kind: 'text',
+        text: outputText,
+      });
+    } catch (err) {
+      let msg = err instanceof Error ? err.message : 'Gemini API request failed.';
+      let statusCode = 502;
+      try {
+        const parsed = JSON.parse(msg) as { error?: { code?: number; message?: string } };
+        if (parsed?.error?.message) {
+          msg = parsed.error.message;
+        }
+        if (parsed?.error?.code === 429 || parsed?.error?.code === 503 || parsed?.error?.code === 400) {
+          statusCode = parsed.error.code;
+        }
+      } catch {
+        // Keep plain-text error message as-is
+      }
+      res.status(statusCode).json({ error: msg });
+    }
   });
 
   // Admin Store Categories Management
@@ -1849,6 +2074,22 @@ async function startServer() {
     res.status(201).json({
       category: saved,
       categories: getAllCategories(),
+      snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
+    });
+  });
+
+  app.patch('/api/admin/categories/reorder', requireAdmin, (req: AuthenticatedRequest, res) => {
+    const orderedIds = Array.isArray(req.body?.orderedIds)
+      ? req.body.orderedIds.map((id: unknown) => String(id).trim()).filter(Boolean)
+      : [];
+    if (orderedIds.length === 0) {
+      res.status(400).json({ error: 'orderedIds array is required.' });
+      return;
+    }
+    const categories = reorderStoreCategories(orderedIds);
+    broadcastAdminUpdate('category.reordered', 'Reordered Home & Discover categories', req.currentUser!.email);
+    res.json({
+      categories,
       snapshot: getAdminDashboardSnapshot(getSystemStatusSnapshot()),
     });
   });

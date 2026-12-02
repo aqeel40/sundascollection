@@ -1,5 +1,85 @@
 import { getCountryByCode, type ShippingZone } from './countries.ts';
-import type { CartItem, Product, StorefrontSettings } from '../types.ts';
+import type {
+  AiModelIntegrationConfig,
+  CartItem,
+  HeroSlideConfig,
+  HomeSectionConfig,
+  Product,
+  StorefrontSettings,
+} from '../types.ts';
+
+export const DEFAULT_HERO_SLIDES: HeroSlideConfig[] = [
+  {
+    id: 'slide_bridal',
+    kicker: 'BRIDAL & FESTIVE COUTURE',
+    title: 'Luminous Silk & Pearl Craft',
+    subtitle: 'Hand-embellished ivory silk gowns tailored for timeless celebrations.',
+    cta: 'Shop Bridal Couture',
+    image: '/src/assets/images/hero_bridal_couture_1796183879518.jpg',
+    objectPosition: '50% 16%',
+    filter: 'Bridal & Festive',
+  },
+  {
+    id: 'slide_abaya',
+    kicker: 'LUXURY MODEST ATELIER',
+    title: 'Graceful Abayas & Kaftans',
+    subtitle: 'Breathable Belgian linen & gold threadwork designed for serene poise.',
+    cta: 'Explore Modest Edit',
+    image: '/src/assets/images/hero_luxury_abaya_1796183879360.jpg',
+    objectPosition: '50% 16%',
+    filter: 'Abayas & Modest',
+  },
+  {
+    id: 'slide_new_in',
+    kicker: 'NEW SEASON · ATELIER OFFERS',
+    title: 'Elevate Your Everyday Style',
+    subtitle: 'Architectural wool-linen tailoring & seasonal offers across the house.',
+    cta: 'Shop New Arrivals',
+    image: '/src/assets/images/hd_blazer_studio_1796034327063.jpg',
+    objectPosition: '50% 14%',
+    filter: 'New In',
+  },
+  {
+    id: 'slide_bags',
+    kicker: 'SIGNATURE LEATHER',
+    title: 'Crafted For Quiet Luxury',
+    subtitle: 'Italian calfskin clutches & brushed brass hardware finished by hand.',
+    cta: 'Explore Bags',
+    image: '/src/assets/images/product_evening_clutch_1796113443323.jpg',
+    objectPosition: '50% 50%',
+    filter: 'Bags',
+  },
+  {
+    id: 'slide_electronics',
+    kicker: 'ATELIER ELECTRONICS',
+    title: 'Pure Sound & Connected Form',
+    subtitle: 'Brushed aluminum ANC headphones & sapphire AMOLED timepieces.',
+    cta: 'Shop Electronics',
+    image: '/src/assets/images/electronics_headphones_studio_1796184961839.jpg',
+    objectPosition: '50% 50%',
+    filter: 'Electronics',
+  },
+];
+
+export const DEFAULT_HOME_SECTIONS: HomeSectionConfig[] = [
+  { id: 'hero', label: 'Animated Hero Slideshow', visible: true },
+  { id: 'categories', label: 'Circular Categories Showcase', visible: true },
+  { id: 'featured', label: 'Featured Picks Collection', visible: true },
+  { id: 'trending', label: 'Trending Now Grid', visible: true },
+  { id: 'concierge', label: 'Atelier Concierge Hub', visible: true },
+];
+
+export const DEFAULT_AI_CONFIG: AiModelIntegrationConfig = {
+  activeTextModel: 'gemini-4-hydrogen',
+  activeImageModel: 'gemini-3.1-flash-lite-image',
+  activeSpeechModel: 'gemini-3.8-flash-lite-tts',
+  activeEmbeddingModel: 'gemini-embedding-2',
+  systemPrompt:
+    'You are the editorial merchandiser for Sundas Collection .com. Write refined, accurate luxury fashion and electronics copy in clear human prose.',
+  enableProductCopywriter: true,
+  enablePageStoryGenerator: true,
+  enableCategoryCopyGenerator: true,
+};
 
 export const PROMO_CODES: Record<string, { rate: number; label: string; minSubtotal: number }> = {
   STYLE15: { rate: 0.15, label: '15% Atelier Welcome', minSubtotal: 0 },
@@ -17,9 +97,14 @@ export const DEFAULT_STOREFRONT_SETTINGS: StorefrontSettings = {
   orderGreetingMessage:
     'Your pieces are being hand-inspected, steamed, and wrapped in our signature linen archival packaging. We are honored to dress your finest moments.',
   maintenanceMode: false,
+  heroSlides: DEFAULT_HERO_SLIDES,
+  homeSections: DEFAULT_HOME_SECTIONS,
+  aiConfig: DEFAULT_AI_CONFIG,
   updatedAt: '',
   updatedBy: 'system',
 };
+
+const VALID_SECTION_IDS = new Set(['hero', 'categories', 'featured', 'trending', 'concierge']);
 
 export function normalizeStorefrontSettings(
   raw?: Partial<StorefrontSettings> | null
@@ -28,6 +113,80 @@ export function normalizeStorefrontSettings(
   const thresholdRaw = Number(
     raw?.freeShippingThresholdUsd ?? DEFAULT_STOREFRONT_SETTINGS.freeShippingThresholdUsd
   );
+
+  const normalizedSlides: HeroSlideConfig[] =
+    Array.isArray(raw?.heroSlides) && raw.heroSlides.length > 0
+      ? raw.heroSlides
+          .filter((s) => s && typeof s.title === 'string' && typeof s.image === 'string')
+          .slice(0, 10)
+          .map((s, idx) => ({
+            id: String(s.id || `slide_${idx + 1}`).slice(0, 48),
+            kicker: String(s.kicker || 'ATELIER CAMPAIGN').trim().slice(0, 60),
+            title: String(s.title || 'New Collection').trim().slice(0, 90),
+            subtitle: String(s.subtitle || '').trim().slice(0, 180),
+            cta: String(s.cta || 'Explore').trim().slice(0, 40),
+            image: String(s.image || DEFAULT_HERO_SLIDES[0].image).trim(),
+            objectPosition: String(s.objectPosition || '50% 25%').slice(0, 24),
+            filter: String(s.filter || 'All').trim().slice(0, 48),
+          }))
+      : DEFAULT_HERO_SLIDES;
+
+  const seenSections = new Set<string>();
+  const rawSections = Array.isArray(raw?.homeSections) ? raw.homeSections : [];
+  const normalizedSections: HomeSectionConfig[] = [];
+  for (const sec of rawSections) {
+    if (sec && VALID_SECTION_IDS.has(sec.id) && !seenSections.has(sec.id)) {
+      seenSections.add(sec.id);
+      const fallback = DEFAULT_HOME_SECTIONS.find((d) => d.id === sec.id)!;
+      normalizedSections.push({
+        id: sec.id,
+        label: String(sec.label || fallback.label).slice(0, 60),
+        visible: sec.visible !== undefined ? Boolean(sec.visible) : true,
+      });
+    }
+  }
+  for (const fallback of DEFAULT_HOME_SECTIONS) {
+    if (!seenSections.has(fallback.id)) {
+      normalizedSections.push({ ...fallback });
+    }
+  }
+
+  const aiRaw = raw?.aiConfig;
+  const normalizedAiConfig: AiModelIntegrationConfig = {
+    activeTextModel:
+      typeof aiRaw?.activeTextModel === 'string' && aiRaw.activeTextModel.trim()
+        ? aiRaw.activeTextModel.trim().slice(0, 64)
+        : DEFAULT_AI_CONFIG.activeTextModel,
+    activeImageModel:
+      typeof aiRaw?.activeImageModel === 'string' && aiRaw.activeImageModel.trim()
+        ? aiRaw.activeImageModel.trim().slice(0, 64)
+        : DEFAULT_AI_CONFIG.activeImageModel,
+    activeSpeechModel:
+      typeof aiRaw?.activeSpeechModel === 'string' && aiRaw.activeSpeechModel.trim()
+        ? aiRaw.activeSpeechModel.trim().slice(0, 64)
+        : DEFAULT_AI_CONFIG.activeSpeechModel,
+    activeEmbeddingModel:
+      typeof aiRaw?.activeEmbeddingModel === 'string' && aiRaw.activeEmbeddingModel.trim()
+        ? aiRaw.activeEmbeddingModel.trim().slice(0, 64)
+        : DEFAULT_AI_CONFIG.activeEmbeddingModel,
+    systemPrompt:
+      typeof aiRaw?.systemPrompt === 'string' && aiRaw.systemPrompt.trim()
+        ? aiRaw.systemPrompt.trim().slice(0, 600)
+        : DEFAULT_AI_CONFIG.systemPrompt,
+    enableProductCopywriter:
+      aiRaw?.enableProductCopywriter !== undefined
+        ? Boolean(aiRaw.enableProductCopywriter)
+        : DEFAULT_AI_CONFIG.enableProductCopywriter,
+    enablePageStoryGenerator:
+      aiRaw?.enablePageStoryGenerator !== undefined
+        ? Boolean(aiRaw.enablePageStoryGenerator)
+        : DEFAULT_AI_CONFIG.enablePageStoryGenerator,
+    enableCategoryCopyGenerator:
+      aiRaw?.enableCategoryCopyGenerator !== undefined
+        ? Boolean(aiRaw.enableCategoryCopyGenerator)
+        : DEFAULT_AI_CONFIG.enableCategoryCopyGenerator,
+  };
+
   return {
     announcementBanner:
       typeof raw?.announcementBanner === 'string'
@@ -52,6 +211,9 @@ export function normalizeStorefrontSettings(
         ? raw.orderGreetingMessage.trim().slice(0, 400)
         : DEFAULT_STOREFRONT_SETTINGS.orderGreetingMessage,
     maintenanceMode: Boolean(raw?.maintenanceMode),
+    heroSlides: normalizedSlides.length > 0 ? normalizedSlides : DEFAULT_HERO_SLIDES,
+    homeSections: normalizedSections,
+    aiConfig: normalizedAiConfig,
     updatedAt: typeof raw?.updatedAt === 'string' ? raw.updatedAt : '',
     updatedBy: typeof raw?.updatedBy === 'string' ? raw.updatedBy : 'system',
   };
@@ -355,6 +517,12 @@ export function getCategoryImagePosition(imageUrl?: string | null): string {
     lower.includes('knit_dress')
   ) {
     return '50% 4%';
+  }
+  if (
+    lower.includes('hero_bridal') ||
+    lower.includes('hero_luxury_abaya')
+  ) {
+    return '50% 15%';
   }
   if (
     lower.includes('silk_dress') ||

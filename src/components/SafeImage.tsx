@@ -33,7 +33,7 @@ export function SafeImage({ src, alt, className = '', objectPosition = '50% 50%'
     <img
       src={src}
       alt={alt}
-      decoding="async"
+      decoding="sync"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       style={{

@@ -1,22 +1,31 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
+  ArrowDown,
   ArrowLeft,
+  ArrowUp,
+  Bot,
   CheckCircle2,
   Copy,
+  Cpu,
   CreditCard,
   ExternalLink,
   Eye,
+  EyeOff,
   FilePlus2,
   FileText,
   FolderPlus,
+  GripVertical,
   KeyRound,
+  Layers,
   LayoutGrid,
   Mail,
   Package,
   Pencil,
+  Play,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   Shield,
   ShieldAlert,
@@ -33,22 +42,36 @@ import {
   ABAYA_KAFTAN_IMAGE,
   ACCESSORIES_IMAGE,
   BRIDAL_FESTIVE_IMAGE,
+  ELECTRONICS_HEADPHONES_IMAGE,
+  ELECTRONICS_SMARTWATCH_IMAGE,
   EVENING_CLUTCH_IMAGE,
   FRAGRANCE_BEAUTY_IMAGE,
   HANDBAG_IMAGE,
+  HERO_BRIDAL_COUTURE_IMAGE,
   HERO_EDITORIAL_IMAGE,
+  HERO_LUXURY_ABAYA_IMAGE,
   JEWELRY_STUDIO_IMAGE,
   KNIT_LOOK_IMAGE,
   MENSWEAR_IMAGE,
   SILK_DRESS_IMAGE,
   SUEDE_LOAFERS_IMAGE,
 } from '../data/catalog';
-import { DEFAULT_STOREFRONT_SETTINGS, ORDER_STEPS, getCategoryImagePosition, slugifyText } from '../lib/commerce';
+import {
+  DEFAULT_HERO_SLIDES,
+  DEFAULT_HOME_SECTIONS,
+  DEFAULT_STOREFRONT_SETTINGS,
+  ORDER_STEPS,
+  getCategoryImagePosition,
+  slugifyText,
+} from '../lib/commerce';
 import { formatMoney, getCountryByCode } from '../lib/countries';
 import type {
   AdminDashboardSnapshot,
   AdminUserSummary,
   CustomPage,
+  EnvIntegrationItem,
+  HeroSlideConfig,
+  HomeSectionConfig,
   OrderRecord,
   ScreenId,
   StoreCategory,
@@ -58,7 +81,11 @@ import type {
 import { SafeImage } from './SafeImage';
 
 const STUDIO_IMAGE_PRESETS = [
+  { label: 'Bridal Silk Campaign', url: HERO_BRIDAL_COUTURE_IMAGE },
+  { label: 'Modest Kaftan Hero', url: HERO_LUXURY_ABAYA_IMAGE },
   { label: 'Editorial Blazer', url: HERO_EDITORIAL_IMAGE },
+  { label: 'Electronics Headphones', url: ELECTRONICS_HEADPHONES_IMAGE },
+  { label: 'Electronics Smartwatch', url: ELECTRONICS_SMARTWATCH_IMAGE },
   { label: 'Abaya & Modest', url: ABAYA_KAFTAN_IMAGE },
   { label: 'Bridal & Festive', url: BRIDAL_FESTIVE_IMAGE },
   { label: 'Jewelry & Watches', url: JEWELRY_STUDIO_IMAGE },
@@ -71,6 +98,30 @@ const STUDIO_IMAGE_PRESETS = [
   { label: 'Evening Clutch', url: EVENING_CLUTCH_IMAGE },
   { label: 'Accessories', url: ACCESSORIES_IMAGE },
 ];
+
+const AI_MODEL_CATALOG = {
+  text: [
+    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Fast & Balanced Default)', billingNote: 'Standard' },
+    { id: 'gemini-3.1-flash-lite', label: 'Gemini 3.1 Flash Lite (Ultra Low Latency)', billingNote: 'Standard' },
+    { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Complex Reasoning)', billingNote: 'Paid Key' },
+    { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Deep Architecture & Audits)', billingNote: 'Paid Key' },
+    { id: 'gemini-4-argon', label: 'Gemini 4 Argon (High-Capability General)', billingNote: 'Paid Key' },
+  ],
+  image: [
+    { id: 'gemini-3.1-flash-lite-image', label: 'Gemini 3.1 Flash Lite Image (Fast Studio)', billingNote: 'Paid Key' },
+    { id: 'gemini-nano-banana-2.1', label: 'Nano Banana 2.1 (4K High-Fidelity Studio)', billingNote: 'Paid Key' },
+    { id: 'gemini-3-pro-image', label: 'Gemini 3 Pro Image (Art Direction)', billingNote: 'Paid Key' },
+  ],
+  speech: [
+    { id: 'gemini-3.8-flash-lite-tts', label: 'Gemini 3.8 Flash Lite TTS (Voice Concierge)', billingNote: 'Standard' },
+    { id: 'gemini-3.8-flash-tts', label: 'Gemini 3.8 Flash TTS (Custom Personas)', billingNote: 'Standard' },
+    { id: 'gemini-3.8-live', label: 'Gemini 3.8 Live (Real-Time Voice & Video)', billingNote: 'Standard' },
+  ],
+  intelligence: [
+    { id: 'gemini-embedding-2', label: 'Gemini Embedding 2 (Semantic Catalog Search)', billingNote: 'Standard' },
+    { id: 'gemini-decision-1', label: 'Gemini Decision 1 (Rubric & Routing Checks)', billingNote: 'Standard' },
+  ],
+};
 
 interface AdminDashboardViewProps {
   currentUser: UserProfile;
@@ -86,7 +137,17 @@ interface AdminDashboardViewProps {
   onToast: (message: string) => void;
 }
 
-type AdminTab = 'overview' | 'infrastructure' | 'categories' | 'pages' | 'users' | 'orders' | 'payments' | 'outbox';
+type AdminTab =
+  | 'overview'
+  | 'studio'
+  | 'integrations'
+  | 'categories'
+  | 'pages'
+  | 'infrastructure'
+  | 'users'
+  | 'orders'
+  | 'payments'
+  | 'outbox';
 
 export function AdminDashboardView({
   currentUser,
@@ -114,6 +175,29 @@ export function AdminDashboardView({
   const [infraForm, setInfraForm] = useState<StorefrontSettings>(DEFAULT_STOREFRONT_SETTINGS);
   const [savingInfra, setSavingInfra] = useState(false);
 
+  // Drag-and-drop Studio State
+  const [dragSectionId, setDragSectionId] = useState<string | null>(null);
+  const [dragSlideId, setDragSlideId] = useState<string | null>(null);
+  const [dragCatId, setDragCatId] = useState<string | null>(null);
+  const [slideDropTargetId, setSlideDropTargetId] = useState<string | null>(null);
+  const [slideUploadingId, setSlideUploadingId] = useState<string | null>(null);
+  const [reorderingCats, setReorderingCats] = useState(false);
+
+  // AI Hub & API Setup State
+  const [envFilter, setEnvFilter] = useState<'All' | EnvIntegrationItem['category']>('All');
+  const [aiPrompt, setAiPrompt] = useState(
+    'Write a crisp 2-sentence luxury product story for our new Atelier ANC Wireless Headphones in brushed silver.'
+  );
+  const [aiTestModel, setAiTestModel] = useState('gemini-4-hydrogen');
+  const [aiRunning, setAiRunning] = useState(false);
+  const [aiResult, setAiResult] = useState<{
+    model: string;
+    kind: 'text' | 'embedding' | 'image';
+    text: string;
+    imageDataUrl?: string;
+  } | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+
   // Category CRUD Form State
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [catFormOpen, setCatFormOpen] = useState(false);
@@ -123,7 +207,7 @@ export function AdminDashboardView({
     name: '',
     filterKey: '',
     ctaLabel: 'Shop Now',
-    sortOrder: '13',
+    sortOrder: '14',
     description: '',
     image: ABAYA_KAFTAN_IMAGE,
     showOnHome: true,
@@ -318,25 +402,131 @@ export function AdminDashboardView({
     }
   };
 
-  const handleSaveInfrastructure = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const saveStorefrontPatch = async (
+    patch: Partial<StorefrontSettings>,
+    successMsg: string
+  ) => {
     setSavingInfra(true);
     try {
+      const nextPayload = { ...infraForm, ...patch };
       const res = await apiFetch<{ settings: StorefrontSettings; snapshot: AdminDashboardSnapshot }>(
         '/api/admin/infrastructure',
         {
           method: 'PATCH',
-          body: JSON.stringify(infraForm),
+          body: JSON.stringify(nextPayload),
         }
       );
       setSnapshot(res.snapshot);
       setInfraForm(res.settings);
       onStoreSettingsUpdated?.(res.settings);
-      onToast('Storefront infrastructure settings saved');
+      onToast(successMsg);
     } catch (err) {
-      onToast(err instanceof Error ? err.message : 'Unable to save infrastructure settings.');
+      onToast(err instanceof Error ? err.message : 'Unable to save storefront changes.');
     } finally {
       setSavingInfra(false);
+    }
+  };
+
+  const handleSaveInfrastructure = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await saveStorefrontPatch(infraForm, 'Storefront infrastructure settings saved');
+  };
+
+  const moveItem = <T,>(arr: T[], fromIdx: number, toIdx: number): T[] => {
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= arr.length || toIdx >= arr.length || fromIdx === toIdx) {
+      return arr;
+    }
+    const copy = [...arr];
+    const [moved] = copy.splice(fromIdx, 1);
+    copy.splice(toIdx, 0, moved);
+    return copy;
+  };
+
+  const reorderHomeSections = (sourceId: string, targetId: string) => {
+    setInfraForm((prev) => {
+      const fromIdx = prev.homeSections.findIndex((s) => s.id === sourceId);
+      const toIdx = prev.homeSections.findIndex((s) => s.id === targetId);
+      return { ...prev, homeSections: moveItem(prev.homeSections, fromIdx, toIdx) };
+    });
+  };
+
+  const reorderHeroSlides = (sourceId: string, targetId: string) => {
+    setInfraForm((prev) => {
+      const fromIdx = prev.heroSlides.findIndex((s) => s.id === sourceId);
+      const toIdx = prev.heroSlides.findIndex((s) => s.id === targetId);
+      return { ...prev, heroSlides: moveItem(prev.heroSlides, fromIdx, toIdx) };
+    });
+  };
+
+  const updateHeroSlideField = (
+    slideId: string,
+    updates: Partial<HeroSlideConfig>
+  ) => {
+    setInfraForm((prev) => ({
+      ...prev,
+      heroSlides: prev.heroSlides.map((s) => (s.id === slideId ? { ...s, ...updates } : s)),
+    }));
+  };
+
+  const handleSlideImageUpload = async (slideId: string, file: File) => {
+    setSlideUploadingId(slideId);
+    try {
+      const url = await uploadAdminAsset(file);
+      updateHeroSlideField(slideId, { image: url });
+      onToast('Hero slide image uploaded');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Failed to upload slide image.');
+    } finally {
+      setSlideUploadingId(null);
+      setSlideDropTargetId(null);
+    }
+  };
+
+  const handleReorderCategories = async (orderedIds: string[]) => {
+    setReorderingCats(true);
+    try {
+      const res = await apiFetch<{ categories: StoreCategory[]; snapshot: AdminDashboardSnapshot }>(
+        '/api/admin/categories/reorder',
+        {
+          method: 'PATCH',
+          body: JSON.stringify({ orderedIds }),
+        }
+      );
+      setSnapshot(res.snapshot);
+      onCategoriesUpdated?.(res.categories);
+      onToast('Home & Discover category order saved');
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Unable to reorder categories.');
+    } finally {
+      setReorderingCats(false);
+    }
+  };
+
+  const handleRunAiGeneration = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAiError(null);
+    setAiResult(null);
+    setAiRunning(true);
+    try {
+      const res = await apiFetch<{
+        model: string;
+        kind: 'text' | 'embedding' | 'image';
+        text: string;
+        imageDataUrl?: string;
+      }>('/api/admin/ai/generate', {
+        method: 'POST',
+        body: JSON.stringify({
+          model: aiTestModel,
+          prompt: aiPrompt,
+          systemInstruction: infraForm.aiConfig.systemPrompt,
+        }),
+      });
+      setAiResult(res);
+      onToast(`Generated with ${res.model}`);
+    } catch (err) {
+      setAiError(err instanceof Error ? err.message : 'AI generation failed.');
+    } finally {
+      setAiRunning(false);
     }
   };
 
@@ -768,6 +958,8 @@ export function AdminDashboardView({
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" role="tablist">
         {[
           { id: 'overview' as const, label: 'Live Feed', icon: Activity },
+          { id: 'studio' as const, label: 'Site & Hero Studio', icon: Layers },
+          { id: 'integrations' as const, label: 'AI & API Setup', icon: Bot },
           { id: 'categories' as const, label: `Categories (${snapshot.categories.length})`, icon: LayoutGrid },
           { id: 'pages' as const, label: `Pages (${snapshot.pages.length})`, icon: FileText },
           { id: 'infrastructure' as const, label: 'Infrastructure', icon: SlidersHorizontal },
@@ -829,6 +1021,11 @@ export function AdminDashboardView({
             <div className="space-y-2.5 text-xs">
               {[
                 {
+                  name: 'Gemini AI Models (@google/genai)',
+                  ok: Boolean(snapshot.systemStatus.geminiConfigured),
+                  fallback: 'Add GEMINI_API_KEY in Settings > Secrets',
+                },
+                {
                   name: 'Email Delivery (Resend / SMTP)',
                   ok: snapshot.systemStatus.smtpConfigured,
                   fallback: 'Using Built-in Mail Outbox',
@@ -863,8 +1060,834 @@ export function AdminDashboardView({
                 </div>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={() => setTab('integrations')}
+              className="w-full h-10 rounded-full bg-[#FAF7F2] border border-[#E5D7C3] text-xs font-semibold text-[#1C1917] hover:border-[#9A7445] cursor-pointer"
+            >
+              Open AI Models &amp; Secrets Directory →
+            </button>
           </aside>
         </div>
+      )}
+
+      {/* TAB: Drag-and-Drop Site & Hero Studio */}
+      {tab === 'studio' && (
+        <section className="space-y-6">
+          {/* Header Banner */}
+          <div className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1 max-w-2xl">
+              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#9A7445] uppercase">
+                DRAG &amp; DROP VISUAL STOREFRONT BUILDER
+              </p>
+              <h2 className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917]">
+                Site Sections, Hero Slideshow &amp; Category Order
+              </h2>
+              <p className="text-xs sm:text-[13px] text-[#57534E]">
+                Drag any section, Hero slide, or category to reorder it. Drop PNG/JPG/WEBP images directly onto Hero slide previews to replace photography, then click Save Live Changes.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  setInfraForm((prev) => ({
+                    ...prev,
+                    homeSections: DEFAULT_HOME_SECTIONS,
+                    heroSlides: DEFAULT_HERO_SLIDES,
+                  }))
+                }
+                className="h-10 px-4 rounded-full bg-[#FAF7F2] border border-[#E5DDD1] text-xs font-medium text-[#1C1917] hover:border-[#9A7445] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Defaults</span>
+              </button>
+              <button
+                type="button"
+                disabled={savingInfra}
+                onClick={() =>
+                  saveStorefrontPatch(
+                    { homeSections: infraForm.homeSections, heroSlides: infraForm.heroSlides },
+                    'Live Home layout & Hero slideshow updated'
+                  )
+                }
+                className="h-10 px-5 rounded-full bg-[#1C1917] text-white text-xs font-medium hover:bg-[#332E2A] disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#D4B07A]" />
+                <span>{savingInfra ? 'Saving Live…' : 'Save Live Layout & Hero'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 1. Drag-and-Drop Home Sections Order & Show/Hide */}
+          <div className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-sans text-lg font-bold tracking-tight text-[#1C1917]">
+                  1. Home Screen Sections (Drag &amp; Drop Order)
+                </h3>
+                <p className="text-xs text-[#57534E]">
+                  Drag rows to reorder how sections stack on the Home screen, or toggle visibility.
+                </p>
+              </div>
+              <span className="text-xs font-medium text-[#8C6435]">
+                {infraForm.homeSections.filter((s) => s.visible).length} of {infraForm.homeSections.length} active
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {infraForm.homeSections.map((sec: HomeSectionConfig, idx: number) => (
+                <div
+                  key={sec.id}
+                  draggable
+                  onDragStart={() => setDragSectionId(sec.id)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragSectionId && dragSectionId !== sec.id) {
+                      reorderHomeSections(dragSectionId, sec.id);
+                    }
+                    setDragSectionId(null);
+                  }}
+                  onDragEnd={() => setDragSectionId(null)}
+                  className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 transition-colors cursor-grab active:cursor-grabbing ${
+                    dragSectionId === sec.id
+                      ? 'border-[#9A7445] bg-[#FAF5EE]'
+                      : 'border-[#ECE7DF] bg-[#FAF9F7]/70 hover:border-[#D5C9B6]'
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <GripVertical className="w-4 h-4 text-[#9A7445] shrink-0" />
+                    <span className="w-6 h-6 rounded-full bg-white border border-[#E5DDD1] text-[11px] font-semibold text-[#1C1917] flex items-center justify-center tabular-nums">
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#1C1917]">{sec.label}</p>
+                      <p className="text-[11px] font-mono text-[#6B655E]">section:{sec.id}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      disabled={idx === 0}
+                      aria-label={`Move ${sec.label} up`}
+                      onClick={() =>
+                        setInfraForm((prev) => ({
+                          ...prev,
+                          homeSections: moveItem(prev.homeSections, idx, idx - 1),
+                        }))
+                      }
+                      className="w-8 h-8 rounded-full bg-white border border-[#ECE7DF] flex items-center justify-center text-[#1C1917] disabled:opacity-40 hover:border-[#9A7445] cursor-pointer"
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={idx === infraForm.homeSections.length - 1}
+                      aria-label={`Move ${sec.label} down`}
+                      onClick={() =>
+                        setInfraForm((prev) => ({
+                          ...prev,
+                          homeSections: moveItem(prev.homeSections, idx, idx + 1),
+                        }))
+                      }
+                      className="w-8 h-8 rounded-full bg-white border border-[#ECE7DF] flex items-center justify-center text-[#1C1917] disabled:opacity-40 hover:border-[#9A7445] cursor-pointer"
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInfraForm((prev) => ({
+                          ...prev,
+                          homeSections: prev.homeSections.map((item) =>
+                            item.id === sec.id ? { ...item, visible: !item.visible } : item
+                          ),
+                        }))
+                      }
+                      className={`h-8 px-3 rounded-full text-xs font-medium inline-flex items-center gap-1.5 border cursor-pointer ${
+                        sec.visible
+                          ? 'bg-[#F3F8F1] border-[#CBE0C3] text-[#2E6225]'
+                          : 'bg-white border-[#ECE7DF] text-[#78716C]'
+                      }`}
+                    >
+                      {sec.visible ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                      <span>{sec.visible ? 'Visible' : 'Hidden'}</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 2. Drag-and-Drop Hero Slideshow Editor + Image File Dropzone */}
+          <div className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-sans text-lg font-bold tracking-tight text-[#1C1917]">
+                  2. Hero Campaign Slides (Drag Slides &amp; Drop New Images)
+                </h3>
+                <p className="text-xs text-[#57534E]">
+                  Drag slide cards to change slideshow sequence, or drag &amp; drop a PNG/JPG/WEBP image directly onto any preview card.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setInfraForm((prev) => ({
+                    ...prev,
+                    heroSlides: [
+                      ...prev.heroSlides,
+                      {
+                        id: `slide_${Date.now().toString(36)}`,
+                        kicker: 'LIMITED CAPSULE',
+                        title: 'New Season Signature Drop',
+                        subtitle: 'Crafted pieces designed for everyday poise and modern minimalism.',
+                        cta: 'Explore Collection',
+                        image: ELECTRONICS_HEADPHONES_IMAGE,
+                        objectPosition: '50% 50%',
+                        filter: 'All',
+                      },
+                    ],
+                  }))
+                }
+                className="h-9 px-4 rounded-full bg-[#FAF7F2] border border-[#9A7445] text-xs font-semibold text-[#1C1917] hover:bg-[#F3ECE1] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5 text-[#9A7445]" />
+                <span>Add Hero Slide</span>
+              </button>
+            </div>
+
+            <div className="space-y-4">
+              {infraForm.heroSlides.map((slide, idx) => (
+                <article
+                  key={slide.id}
+                  draggable
+                  onDragStart={() => setDragSlideId(slide.id)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragSlideId && dragSlideId !== slide.id) {
+                      reorderHeroSlides(dragSlideId, slide.id);
+                    }
+                    setDragSlideId(null);
+                  }}
+                  onDragEnd={() => setDragSlideId(null)}
+                  className={`p-4 sm:p-5 rounded-2xl border transition-colors ${
+                    dragSlideId === slide.id
+                      ? 'border-[#9A7445] bg-[#FAF5EE]'
+                      : 'border-[#ECE7DF] bg-[#FAF9F7]/60'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-[#ECE7DF]">
+                    <div className="flex items-center gap-2 cursor-grab active:cursor-grabbing">
+                      <GripVertical className="w-4 h-4 text-[#9A7445]" />
+                      <span className="text-xs font-bold text-[#1C1917] tabular-nums">
+                        Hero Slide #{idx + 1}
+                      </span>
+                      <span className="text-xs text-[#6B655E] truncate max-w-[200px]">
+                        — {slide.title}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        aria-label={`Move slide ${idx + 1} earlier`}
+                        onClick={() =>
+                          setInfraForm((prev) => ({
+                            ...prev,
+                            heroSlides: moveItem(prev.heroSlides, idx, idx - 1),
+                          }))
+                        }
+                        className="w-8 h-8 rounded-full bg-white border border-[#ECE7DF] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                      >
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === infraForm.heroSlides.length - 1}
+                        aria-label={`Move slide ${idx + 1} later`}
+                        onClick={() =>
+                          setInfraForm((prev) => ({
+                            ...prev,
+                            heroSlides: moveItem(prev.heroSlides, idx, idx + 1),
+                          }))
+                        }
+                        className="w-8 h-8 rounded-full bg-white border border-[#ECE7DF] flex items-center justify-center disabled:opacity-40 cursor-pointer"
+                      >
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      </button>
+                      {infraForm.heroSlides.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Remove slide ${slide.title}`}
+                          onClick={() =>
+                            setInfraForm((prev) => ({
+                              ...prev,
+                              heroSlides: prev.heroSlides.filter((s) => s.id !== slide.id),
+                            }))
+                          }
+                          className="w-8 h-8 rounded-full bg-white border border-[#E8C4BA] text-[#A34232] flex items-center justify-center cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    {/* Image Drag-and-Drop Dropzone */}
+                    <div className="lg:col-span-5 space-y-2.5">
+                      <div
+                        onDragOver={(e) => {
+                          if (e.dataTransfer.types.includes('Files')) {
+                            e.preventDefault();
+                            setSlideDropTargetId(slide.id);
+                          }
+                        }}
+                        onDragLeave={() => setSlideDropTargetId(null)}
+                        onDrop={async (e) => {
+                          const file = e.dataTransfer.files?.[0];
+                          if (!file) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          await handleSlideImageUpload(slide.id, file);
+                        }}
+                        className={`relative aspect-[16/10] rounded-2xl overflow-hidden bg-white border-2 border-dashed transition-colors ${
+                          slideDropTargetId === slide.id
+                            ? 'border-[#9A7445] ring-2 ring-[#9A7445]/30'
+                            : 'border-[#D8CFC2]'
+                        }`}
+                      >
+                        <SafeImage
+                          src={slide.image}
+                          alt={slide.title}
+                          objectPosition={slide.objectPosition || getCategoryImagePosition(slide.image)}
+                          className="w-full h-full object-cover"
+                        />
+                        {slideUploadingId === slide.id && (
+                          <div className="absolute inset-0 bg-black/55 text-white text-xs font-medium flex items-center justify-center">
+                            Uploading slide photo…
+                          </div>
+                        )}
+                        <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1.5 rounded-xl bg-black/60 text-white text-[11px] flex items-center justify-between gap-2 backdrop-blur-xs">
+                          <span>Drag &amp; drop image here</span>
+                          <label className="font-semibold text-[#E2C28F] hover:underline cursor-pointer shrink-0">
+                            Browse
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (file) await handleSlideImageUpload(slide.id, file);
+                              }}
+                            />
+                          </label>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                        {STUDIO_IMAGE_PRESETS.slice(0, 8).map((preset) => (
+                          <button
+                            key={preset.url}
+                            type="button"
+                            title={preset.label}
+                            onClick={() => updateHeroSlideField(slide.id, { image: preset.url })}
+                            className={`w-10 h-10 rounded-lg overflow-hidden border-2 shrink-0 cursor-pointer ${
+                              slide.image === preset.url ? 'border-[#9A7445]' : 'border-[#ECE7DF]'
+                            }`}
+                          >
+                            <SafeImage src={preset.url} alt={preset.label} className="w-full h-full object-cover" />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Slide Copy & Destination Fields */}
+                    <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <label className="block space-y-1">
+                        <span className="font-medium text-[#5C564F]">Campaign Kicker</span>
+                        <input
+                          type="text"
+                          value={slide.kicker}
+                          onChange={(e) => updateHeroSlideField(slide.id, { kicker: e.target.value })}
+                          className="w-full h-9 px-3 rounded-xl bg-white border border-[#E5DDD1] text-xs text-[#1C1917]"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="font-medium text-[#5C564F]">Target Category Filter</span>
+                        <select
+                          value={slide.filter}
+                          onChange={(e) => updateHeroSlideField(slide.id, { filter: e.target.value })}
+                          className="w-full h-9 px-3 rounded-xl bg-white border border-[#E5DDD1] text-xs text-[#1C1917]"
+                        >
+                          <option value="All">All Products</option>
+                          {snapshot.categories.map((cat) => (
+                            <option key={cat.id} value={cat.filterKey || cat.name}>
+                              {cat.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="sm:col-span-2 block space-y-1">
+                        <span className="font-medium text-[#5C564F]">Hero Headline</span>
+                        <input
+                          type="text"
+                          value={slide.title}
+                          onChange={(e) => updateHeroSlideField(slide.id, { title: e.target.value })}
+                          className="w-full h-9 px-3 rounded-xl bg-white border border-[#E5DDD1] text-sm font-medium text-[#1C1917]"
+                        />
+                      </label>
+                      <label className="sm:col-span-2 block space-y-1">
+                        <span className="font-medium text-[#5C564F]">Subtitle</span>
+                        <input
+                          type="text"
+                          value={slide.subtitle}
+                          onChange={(e) => updateHeroSlideField(slide.id, { subtitle: e.target.value })}
+                          className="w-full h-9 px-3 rounded-xl bg-white border border-[#E5DDD1] text-xs text-[#1C1917]"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="font-medium text-[#5C564F]">CTA Button Text</span>
+                        <input
+                          type="text"
+                          value={slide.cta}
+                          onChange={(e) => updateHeroSlideField(slide.id, { cta: e.target.value })}
+                          className="w-full h-9 px-3 rounded-xl bg-white border border-[#E5DDD1] text-xs text-[#1C1917]"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="font-medium text-[#5C564F]">Image Focus Position</span>
+                        <select
+                          value={slide.objectPosition || '50% 25%'}
+                          onChange={(e) =>
+                            updateHeroSlideField(slide.id, { objectPosition: e.target.value })
+                          }
+                          className="w-full h-9 px-3 rounded-xl bg-white border border-[#E5DDD1] text-xs text-[#1C1917]"
+                        >
+                          <option value="50% 10%">Top Portrait (10%)</option>
+                          <option value="50% 16%">Editorial Upper (16%)</option>
+                          <option value="50% 25%">Balanced Upper (25%)</option>
+                          <option value="50% 50%">Center Studio (50%)</option>
+                        </select>
+                      </label>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. Drag-and-Drop Circular Categories Order */}
+          <div className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-sans text-lg font-bold tracking-tight text-[#1C1917]">
+                  3. Circular Categories Sequence (Drag &amp; Drop)
+                </h3>
+                <p className="text-xs text-[#57534E]">
+                  Drag circular category cards to reorder how Electronics, Bridal, Women, and all departments appear on Home.
+                </p>
+              </div>
+              {reorderingCats && (
+                <span className="text-xs font-medium text-[#9A7445]">Saving order…</span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-3">
+              {snapshot.categories.map((cat, idx) => (
+                <div
+                  key={cat.id}
+                  draggable
+                  onDragStart={() => setDragCatId(cat.id)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragCatId && dragCatId !== cat.id) {
+                      const ids = snapshot.categories.map((c) => c.id);
+                      const from = ids.indexOf(dragCatId);
+                      const to = ids.indexOf(cat.id);
+                      const nextOrder = moveItem(ids, from, to);
+                      handleReorderCategories(nextOrder);
+                    }
+                    setDragCatId(null);
+                  }}
+                  onDragEnd={() => setDragCatId(null)}
+                  className={`p-3 rounded-2xl border flex items-center gap-2.5 cursor-grab active:cursor-grabbing ${
+                    dragCatId === cat.id
+                      ? 'border-[#9A7445] bg-[#FAF5EE]'
+                      : 'border-[#ECE7DF] bg-[#FAF9F7] hover:border-[#D5C9B6]'
+                  }`}
+                >
+                  <GripVertical className="w-3.5 h-3.5 text-[#9A7445] shrink-0" />
+                  <div className="w-9 h-9 rounded-full overflow-hidden border border-[#E5DDD1] shrink-0">
+                    <SafeImage
+                      src={cat.image}
+                      alt={cat.name}
+                      objectPosition={getCategoryImagePosition(cat.image)}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-[#1C1917] whitespace-nowrap">{cat.name}</p>
+                    <p className="text-[10px] text-[#6B655E] tabular-nums">#{idx + 1}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* TAB: AI Models Integration & API Keys / Auth Directory */}
+      {tab === 'integrations' && (
+        <section className="space-y-6">
+          {/* Part A: Gemini AI Models Integration Workbench */}
+          <div className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-7 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFEAE2] pb-4">
+              <div className="space-y-1 max-w-2xl">
+                <p className="text-[11px] font-semibold tracking-[0.2em] text-[#9A7445] uppercase">
+                  ALL AI MODELS INTEGRATION (@GOOGLE/GENAI SERVER HUB)
+                </p>
+                <h2 className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917]">
+                  Gemini AI Model Routing &amp; Live Generation
+                </h2>
+                <p className="text-xs sm:text-[13px] text-[#57534E]">
+                  Configure active Text, Reasoning, Image, Speech, and Embedding models for your storefront. All SDK requests execute strictly on the server using GEMINI_API_KEY from AI Studio Settings &gt; Secrets.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingInfra}
+                onClick={() =>
+                  saveStorefrontPatch(
+                    { aiConfig: infraForm.aiConfig },
+                    'AI model routing preferences saved'
+                  )
+                }
+                className="h-10 px-5 rounded-full bg-[#1C1917] text-white text-xs font-medium hover:bg-[#332E2A] disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Cpu className="w-3.5 h-3.5 text-[#D4B07A]" />
+                <span>{savingInfra ? 'Saving AI Config…' : 'Save AI Model Settings'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <label className="block space-y-1.5">
+                <span className="font-semibold text-[#1C1917]">Active Text &amp; Reasoning Model</span>
+                <select
+                  value={infraForm.aiConfig.activeTextModel}
+                  onChange={(e) =>
+                    setInfraForm((prev) => ({
+                      ...prev,
+                      aiConfig: { ...prev.aiConfig, activeTextModel: e.target.value },
+                    }))
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                >
+                  {AI_MODEL_CATALOG.text.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label} · [{m.billingNote}]
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="font-semibold text-[#1C1917]">Active Image Studio Model</span>
+                <select
+                  value={infraForm.aiConfig.activeImageModel}
+                  onChange={(e) =>
+                    setInfraForm((prev) => ({
+                      ...prev,
+                      aiConfig: { ...prev.aiConfig, activeImageModel: e.target.value },
+                    }))
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                >
+                  {AI_MODEL_CATALOG.image.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label} · [{m.billingNote}]
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="font-semibold text-[#1C1917]">Active Speech &amp; Live Audio Model</span>
+                <select
+                  value={infraForm.aiConfig.activeSpeechModel}
+                  onChange={(e) =>
+                    setInfraForm((prev) => ({
+                      ...prev,
+                      aiConfig: { ...prev.aiConfig, activeSpeechModel: e.target.value },
+                    }))
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                >
+                  {AI_MODEL_CATALOG.speech.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label} · [{m.billingNote}]
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="block space-y-1.5">
+                <span className="font-semibold text-[#1C1917]">Active Embedding &amp; Classification Model</span>
+                <select
+                  value={infraForm.aiConfig.activeEmbeddingModel}
+                  onChange={(e) =>
+                    setInfraForm((prev) => ({
+                      ...prev,
+                      aiConfig: { ...prev.aiConfig, activeEmbeddingModel: e.target.value },
+                    }))
+                  }
+                  className="w-full h-11 px-3 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                >
+                  {AI_MODEL_CATALOG.intelligence.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.label} · [{m.billingNote}]
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="md:col-span-2 block space-y-1.5">
+                <span className="font-semibold text-[#1C1917]">Brand System Prompt / Merchandising Voice</span>
+                <textarea
+                  rows={2}
+                  maxLength={600}
+                  value={infraForm.aiConfig.systemPrompt}
+                  onChange={(e) =>
+                    setInfraForm((prev) => ({
+                      ...prev,
+                      aiConfig: { ...prev.aiConfig, systemPrompt: e.target.value },
+                    }))
+                  }
+                  className="w-full p-3.5 rounded-xl bg-[#FAF9F7] border border-[#E5DDD1] text-sm text-[#1C1917]"
+                />
+              </label>
+            </div>
+
+            {/* Live Server AI Generation Workbench */}
+            <form
+              onSubmit={handleRunAiGeneration}
+              className="p-4 sm:p-5 rounded-2xl bg-[#FAF9F7] border border-[#E5D7C3] space-y-3.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold text-[#1C1917] uppercase tracking-wider inline-flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-[#9A7445]" />
+                  <span>Test Server AI Model Output</span>
+                </p>
+                <span
+                  className={`text-xs font-semibold ${
+                    snapshot.systemStatus.geminiConfigured ? 'text-[#2E6225]' : 'text-[#8C6435]'
+                  }`}
+                >
+                  {snapshot.systemStatus.geminiConfigured
+                    ? 'GEMINI_API_KEY Active on Server'
+                    : 'Add GEMINI_API_KEY in AI Studio → Settings > Secrets'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <select
+                  value={aiTestModel}
+                  onChange={(e) => setAiTestModel(e.target.value)}
+                  aria-label="Choose AI model to test"
+                  className="md:col-span-4 h-10 px-3 rounded-xl bg-white border border-[#E5DDD1] text-xs font-medium text-[#1C1917]"
+                >
+                  {[
+                    ...AI_MODEL_CATALOG.text,
+                    ...AI_MODEL_CATALOG.intelligence,
+                    ...AI_MODEL_CATALOG.image,
+                  ].map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.id} ({m.billingNote})
+                    </option>
+                  ))}
+                </select>
+                <input
+                  type="text"
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="Enter a product copy, category bio, or campaign headline prompt..."
+                  className="md:col-span-6 h-10 px-3.5 rounded-xl bg-white border border-[#E5DDD1] text-sm text-[#1C1917]"
+                />
+                <button
+                  type="submit"
+                  disabled={aiRunning}
+                  className="md:col-span-2 h-10 px-4 rounded-xl bg-[#1C1917] text-white text-xs font-medium hover:bg-[#332E2A] disabled:opacity-50 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Play className="w-3.5 h-3.5 text-[#D4B07A]" />
+                  <span>{aiRunning ? 'Running…' : 'Run Model'}</span>
+                </button>
+              </div>
+
+              {aiError && (
+                <div
+                  role="alert"
+                  className="p-3.5 rounded-xl bg-[#FDF2F0] border border-[#E9C4BC] text-xs text-[#8C3325]"
+                >
+                  {aiError}
+                </div>
+              )}
+
+              {aiResult && (
+                <div className="p-4 rounded-xl bg-white border border-[#ECE7DF] space-y-2.5">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-[#8C6435]">
+                    <span>Response from {aiResult.model}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyActionUrl(aiResult.text)}
+                      className="inline-flex items-center gap-1 text-[#1C1917] hover:text-[#9A7445] cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                  {aiResult.imageDataUrl && (
+                    <img
+                      src={aiResult.imageDataUrl}
+                      alt="Generated studio preview"
+                      className="w-48 h-48 object-cover rounded-xl border border-[#ECE7DF]"
+                    />
+                  )}
+                  <p className="text-sm text-[#1C1917] whitespace-pre-wrap leading-relaxed">
+                    {aiResult.text}
+                  </p>
+                </div>
+              )}
+            </form>
+          </div>
+
+          {/* Part B: Complete API Keys & Authentication IDs Directory */}
+          <div className="bg-white rounded-3xl border border-[#ECE7DF] p-5 sm:p-7 space-y-5">
+            <div className="space-y-1.5 border-b border-[#EFEAE2] pb-4">
+              <p className="text-[11px] font-semibold tracking-[0.2em] text-[#9A7445] uppercase">
+                API KEYS &amp; AUTHENTICATION IDS DIRECTORY
+              </p>
+              <h2 className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-[#1C1917]">
+                Where Every API Key, OAuth Client ID &amp; Callback Goes
+              </h2>
+              <p className="text-xs sm:text-[13px] text-[#57534E]">
+                All secret keys and OAuth client credentials belong in <strong>AI Studio → Settings &gt; Secrets</strong> (or server <code>.env</code>) so credentials remain safely server-side and never leak into browser bundles.
+              </p>
+            </div>
+
+            {/* Quick Copy OAuth Callback URIs */}
+            {snapshot.systemStatus.callbackUrls && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                <div className="p-3.5 rounded-2xl bg-[#FAF9F7] border border-[#ECE7DF] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-[#1C1917]">Google OAuth Redirect URI</p>
+                    <p className="font-mono text-[11px] text-[#57534E] truncate">
+                      {snapshot.systemStatus.callbackUrls.google}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyActionUrl(snapshot.systemStatus.callbackUrls!.google)}
+                    className="h-8 px-3 rounded-full bg-white border border-[#ECE7DF] text-xs font-medium hover:border-[#9A7445] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Copy URI</span>
+                  </button>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-[#FAF9F7] border border-[#ECE7DF] flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-[#1C1917]">Apple Sign-In Return URL</p>
+                    <p className="font-mono text-[11px] text-[#57534E] truncate">
+                      {snapshot.systemStatus.callbackUrls.apple}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyActionUrl(snapshot.systemStatus.callbackUrls!.apple)}
+                    className="h-8 px-3 rounded-full bg-white border border-[#ECE7DF] text-xs font-medium hover:border-[#9A7445] inline-flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    <Copy className="w-3 h-3" />
+                    <span>Copy URI</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Category Filter Pills */}
+            <div className="flex flex-wrap gap-1.5">
+              {(['All', 'AI', 'OAuth & Auth', 'Payments', 'Email', 'Domain & Admin'] as const).map(
+                (cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setEnvFilter(cat)}
+                    className={`h-8 px-3.5 rounded-full text-xs font-medium cursor-pointer ${
+                      envFilter === cat
+                        ? 'bg-[#1C1917] text-white'
+                        : 'bg-[#FAF9F7] border border-[#ECE7DF] text-[#5C564F] hover:border-[#9A7445]'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                )
+              )}
+            </div>
+
+            {/* Env Variables List */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {(snapshot.systemStatus.envChecklist || [])
+                .filter((item) => envFilter === 'All' || item.category === envFilter)
+                .map((item) => (
+                  <article
+                    key={item.key}
+                    className="p-4 rounded-2xl border border-[#ECE7DF] bg-[#FAF9F7]/70 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <code className="text-xs font-mono font-bold text-[#1C1917] bg-white px-2 py-0.5 rounded-md border border-[#E5DDD1]">
+                            {item.key}
+                          </code>
+                          <span className="text-[11px] font-medium text-[#8C6435]">
+                            {item.category}
+                          </span>
+                        </div>
+                        <p className="text-sm font-semibold text-[#1C1917] mt-1">{item.label}</p>
+                      </div>
+
+                      <span
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                          item.configured
+                            ? 'bg-[#F3F8F1] text-[#2E6225]'
+                            : 'bg-[#FAF5EE] text-[#8C6435]'
+                        }`}
+                      >
+                        {item.configured ? 'Configured' : 'Setup Needed'}
+                      </span>
+                    </div>
+
+                    <p className="text-xs text-[#57534E] leading-relaxed">{item.description}</p>
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#ECE7DF] text-[11px]">
+                      <span className="font-medium text-[#1C1917]">
+                        Where: <span className="text-[#8C6435]">{item.whereToSet}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyActionUrl(item.key)}
+                        className="inline-flex items-center gap-1 text-[#5C564F] hover:text-[#1C1917] font-medium shrink-0 cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" />
+                        <span>Copy Key Name</span>
+                      </button>
+                    </div>
+                  </article>
+                ))}
+            </div>
+          </div>
+        </section>
       )}
 
       {/* TAB 1B: Infrastructure & Storefront Controls */}

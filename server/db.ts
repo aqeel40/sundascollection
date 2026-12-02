@@ -608,6 +608,39 @@ export function deleteStoreCategory(id: string): boolean {
   return info.changes > 0;
 }
 
+export function reorderStoreCategories(orderedIds: string[]): StoreCategory[] {
+  const existing = getAllCategories();
+  const validIds = new Set(existing.map((c) => c.id));
+  const seen = new Set<string>();
+  const finalOrder: string[] = [];
+
+  for (const id of orderedIds) {
+    if (validIds.has(id) && !seen.has(id)) {
+      seen.add(id);
+      finalOrder.push(id);
+    }
+  }
+  for (const cat of existing) {
+    if (!seen.has(cat.id)) {
+      seen.add(cat.id);
+      finalOrder.push(cat.id);
+    }
+  }
+
+  db.exec('BEGIN');
+  try {
+    const stmt = db.prepare('UPDATE store_categories SET sort_order = ? WHERE id = ?');
+    finalOrder.forEach((id, idx) => {
+      stmt.run(idx + 1, id);
+    });
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return getAllCategories();
+}
+
 function mapCustomPageRow(row: Record<string, unknown>): CustomPage {
   return {
     id: String(row.id),

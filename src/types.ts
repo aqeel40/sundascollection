@@ -89,6 +89,36 @@ export interface UserProfile {
   conciergeNotes?: string | null;
 }
 
+export type HomeSectionId = 'hero' | 'categories' | 'featured' | 'trending' | 'concierge';
+
+export interface HeroSlideConfig {
+  id: string;
+  kicker: string;
+  title: string;
+  subtitle: string;
+  cta: string;
+  image: string;
+  objectPosition?: string;
+  filter: string;
+}
+
+export interface HomeSectionConfig {
+  id: HomeSectionId;
+  label: string;
+  visible: boolean;
+}
+
+export interface AiModelIntegrationConfig {
+  activeTextModel: string;
+  activeImageModel: string;
+  activeSpeechModel: string;
+  activeEmbeddingModel: string;
+  systemPrompt: string;
+  enableProductCopywriter: boolean;
+  enablePageStoryGenerator: boolean;
+  enableCategoryCopyGenerator: boolean;
+}
+
 export interface StorefrontSettings {
   announcementBanner: string;
   globalDiscountPct: number;
@@ -98,6 +128,9 @@ export interface StorefrontSettings {
   orderGreetingTitle: string;
   orderGreetingMessage: string;
   maintenanceMode: boolean;
+  heroSlides: HeroSlideConfig[];
+  homeSections: HomeSectionConfig[];
+  aiConfig: AiModelIntegrationConfig;
   updatedAt: string;
   updatedBy: string;
 }
@@ -263,6 +296,15 @@ export interface AdminActivityEvent {
   createdAt: string;
 }
 
+export interface EnvIntegrationItem {
+  key: string;
+  label: string;
+  category: 'AI' | 'OAuth & Auth' | 'Payments' | 'Email' | 'Domain & Admin';
+  configured: boolean;
+  whereToSet: string;
+  description: string;
+}
+
 export interface AdminDashboardSnapshot {
   kpis: {
     totalRevenueUsd: number;
@@ -287,5 +329,13 @@ export interface AdminDashboardSnapshot {
     stripeConfigured: boolean;
     googleOAuthConfigured: boolean;
     appleOAuthConfigured: boolean;
+    geminiConfigured?: boolean;
+    adminPasscodeConfigured?: boolean;
+    appUrl?: string;
+    callbackUrls?: {
+      google: string;
+      apple: string;
+    };
+    envChecklist?: EnvIntegrationItem[];
   };
 }
